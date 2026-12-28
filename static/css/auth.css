@@ -1,0 +1,192 @@
+/* =========================================================
+   Login + sign-up pages — "contact sheet" design
+   Layout:  .auth-scene (the 3D wall of prints, full screen, behind)
+            .auth-stage > .auth-card (frosted glass form, on the right; centred on phones)
+   Movement is set by static/js/auth.js through --px / --py (-1 … 1 = mouse position)
+   and --lift on each print (0 … 1 = how close the cursor is).
+   ========================================================= */
+
+.auth-page { background: #e9e5e2; }                     /* ✏️ page colour behind the prints */
+.auth-page .main-content { min-height: 100vh; padding-top: 0; padding-bottom: 0; }
+
+/* ---------- the wall of prints ---------- */
+.auth-scene {
+    --px: 0; --py: 0;
+    position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+    perspective: 1400px;
+}
+/* ✏️ the wall's angle: rotateX = lean back, rotateZ = twist; the --px/--py parts follow the mouse */
+.print-wall {
+    --lean: 18deg; --zoom: 1;                                   /* phones use a flatter, bigger wall */
+    position: absolute; left: 50%; top: 50%; width: 1500px;
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 16px;
+    transform: translate(-50%, -50%) scale(var(--zoom))
+               rotateX(calc(var(--lean) + var(--py) * -10deg))
+               rotateY(calc(var(--px) * 14deg))
+               rotateZ(-8deg) translateZ(-120px);
+    transform-style: preserve-3d;
+    transition: transform .5s ease-out;
+}
+.print {
+    --lift: 0;
+    aspect-ratio: 3 / 2; border-radius: 6px; overflow: hidden; background: #d8d2cd;
+    border: 5px solid #fff;                                  /* ✏️ the white print border */
+    box-shadow: 0 10px 20px -10px rgba(40,30,20,.5);
+    transform: translateZ(calc(var(--lift) * 70px)) scale(calc(1 + var(--lift) * .12));
+    transition: transform .4s var(--ease);
+}
+.print img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    /* faded black-and-white until the cursor comes near */
+    filter: grayscale(calc(.75 * (1 - var(--lift)))) brightness(calc(.9 + var(--lift) * .15)) contrast(.95);
+    transition: filter .4s;
+}
+/* soft haze where the form sits, so it always stays readable */
+.print-veil {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 55% 75% at 76% 50%, rgba(233,229,226,.88), rgba(233,229,226,0) 70%);
+}
+
+/* ---------- the card ---------- */
+.auth-stage {
+    position: relative; z-index: 1; min-height: 100vh;
+    display: flex; align-items: center; justify-content: flex-end;
+    padding: 90px 6vw 60px 0;                                /* ✏️ distance from the right edge */
+}
+.auth-card {
+    position: relative; width: min(400px, 100%); padding: 40px 34px 30px; border-radius: 22px;
+    background: rgba(255,255,255,.62); border: 1px solid rgba(255,255,255,.9);
+    -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
+    box-shadow: 0 50px 90px -40px rgba(40,30,20,.6);
+    animation: card-in .7s var(--ease) both;
+}
+@keyframes card-in { from { opacity: 0; transform: translateY(18px) scale(.98); } }
+/* film-strip holes along the top of the card */
+.auth-card::before {
+    content: ""; position: absolute; left: 24px; right: 24px; top: 13px; height: 6px; border-radius: 3px;
+    background: repeating-linear-gradient(90deg, rgba(45,42,40,.22) 0 10px, transparent 10px 18px);
+}
+.auth-card h1 { font-weight: 400; font-size: 2.2rem; line-height: 1.15; letter-spacing: -.5px; margin: 0 0 6px; color: var(--ink); }
+.auth-card h1 span { color: var(--accent-dark); font-style: italic; }
+.auth-sub { margin: 0 0 22px; font-family: system-ui, sans-serif; font-size: .9rem; color: #5b524c; }
+
+/* server messages */
+.auth-messages:empty { display: none; }
+.auth-messages { margin: -6px 0 16px; display: grid; gap: 6px; }
+.auth-msg { margin: 0; padding: 9px 12px; border-radius: 10px; font-family: system-ui, sans-serif; font-size: .82rem;
+    background: rgba(255,255,255,.7); border-left: 3px solid var(--accent); }
+.auth-msg-error { color: #8a2a1f; background: rgba(252,235,233,.85); border-left-color: #c0392b; }
+.auth-msg-success { color: #2b5c3c; border-left-color: #3c8d5a; }
+
+/* fields with a label that floats up */
+.auth-field { position: relative; margin-bottom: 14px; }
+.auth-field input {
+    width: 100%; height: 54px; padding: 21px 46px 6px 16px; border-radius: 12px;
+    font: 15px system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink);
+    background: rgba(255,255,255,.75); border: 1px solid rgba(45,42,40,.12); outline: none;
+    transition: border-color .25s, box-shadow .25s, background .25s;
+}
+.auth-field input:focus { border-color: var(--ink-soft); background: #fff; box-shadow: 0 0 0 4px rgba(181,164,153,.3); }
+.auth-field input.is-invalid { border-color: #c0392b; box-shadow: 0 0 0 4px rgba(192,57,43,.12); }
+.auth-field label {
+    position: absolute; left: 16px; top: 17px; pointer-events: none;
+    font: 15px system-ui, -apple-system, "Segoe UI", sans-serif; color: #7d726b;
+    transition: top .25s var(--ease), font-size .25s var(--ease);
+}
+.auth-field input:focus + label,
+.auth-field input:not(:placeholder-shown) + label { top: 7px; font-size: 11.5px; }
+.pw-toggle {
+    position: absolute; right: 8px; top: 11px; width: 34px; height: 34px; border: 0; border-radius: 8px;
+    background: none; cursor: pointer; display: grid; place-items: center; color: #6b625c;
+}
+.pw-toggle:hover { background: rgba(45,42,40,.06); }
+.pw-toggle .material-icons { font-size: 20px; color: #6b625c; }
+.field-error { margin: -8px 0 12px 4px; font-family: system-ui, sans-serif; font-size: .78rem; color: #a33a2a; }
+.caps-warning { margin: -6px 0 12px 4px; font-family: system-ui, sans-serif; font-size: .78rem; color: #a33a2a; }
+
+.auth-check { display: flex; align-items: center; gap: 8px; margin: 4px 0 20px; cursor: pointer;
+    font-family: system-ui, sans-serif; font-size: .85rem; color: #5b524c; }
+.auth-check input { width: 16px; height: 16px; accent-color: var(--ink-soft); }
+
+/* the button: arrow nudges on hover, ripple on press, spinner while sending */
+.auth-submit {
+    position: relative; overflow: hidden; width: 100%; height: 54px; border: 0; border-radius: 999px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font: 15px system-ui, -apple-system, "Segoe UI", sans-serif; color: #fff; background: var(--ink-soft);
+    box-shadow: 0 14px 26px -14px rgba(30,20,10,.8);
+    transition: transform .2s var(--ease), background .25s;
+}
+.auth-submit .material-icons { font-size: 19px; color: #fff; transition: transform .3s var(--ease); }
+.auth-submit:hover { background: #000; }
+.auth-submit:hover .material-icons { transform: translateX(4px); }
+.auth-submit:active { transform: scale(.97); }
+.auth-submit .ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,.35); transform: scale(0);
+    animation: ripple .6s ease-out; pointer-events: none; }
+@keyframes ripple { to { transform: scale(4); opacity: 0; } }
+.auth-submit.is-sending { pointer-events: none; }
+.auth-submit.is-sending .material-icons { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.auth-alt { margin: 18px 0 0; text-align: center; font-family: system-ui, sans-serif; font-size: .85rem; color: #5b524c; }
+.auth-alt a { color: var(--ink); font-weight: 600; }
+.auth-alt:empty { display: none; }
+
+/* wrong password / missing field: the card shakes */
+.auth-card.shake { animation: card-in .7s var(--ease) both, shake .45s .1s; }
+.auth-card.shake-again { animation: shake .45s; }
+@keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+
+/* ---------- phones & tablets ---------- */
+@media (max-width: 900px) {
+    .auth-stage { justify-content: center; padding: 90px 0 40px; }
+    .print-veil { background: radial-gradient(ellipse 85% 60% at 50% 52%, rgba(233,229,226,.9), rgba(233,229,226,0) 78%); }
+}
+@media (max-width: 768px) {
+    .auth-page .main-content { padding: 0 16px; }
+    .print-wall { width: 1150px; gap: 12px; --lean: 4deg; --zoom: 1.4; }
+    .print { border-width: 4px; }
+    .auth-card { padding: 34px 22px 24px; }
+    .auth-card h1 { font-size: 1.9rem; }
+    .auth-stage { padding-bottom: 90px; }       /* room for the bottom menu bar if it's shown */
+}
+@media (prefers-reduced-motion: reduce) {
+    .print-wall, .print, .print img { transition: none; }
+}
+
+/* "Continue with Google" + the "or" line under it */
+.google-btn {
+    display: flex; align-items: center; justify-content: center; gap: 12px; height: 50px; border-radius: 12px;
+    background: #fff; border: 1px solid rgba(45,42,40,.16); color: #1f1f1f; text-decoration: none;
+    font: 600 15px system-ui, -apple-system, "Segoe UI", sans-serif;
+    transition: box-shadow .25s, transform .2s var(--ease), border-color .25s;
+}
+.google-btn:hover { border-color: rgba(45,42,40,.3); box-shadow: 0 6px 18px rgba(0,0,0,.1); transform: translateY(-1px); color: #1f1f1f; }
+.google-btn:active { transform: scale(.98); }
+.auth-or { display: flex; align-items: center; gap: 12px; margin: 16px 0;
+    font: 12px system-ui, sans-serif; letter-spacing: 2px; text-transform: uppercase; color: #8a7f78; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: rgba(45,42,40,.14); }
+.auth-form .auth-submit { margin-top: 6px; }
+
+
+/* iPhone: "Move the wall with your phone" (asks Safari for the motion sensor) */
+.tilt-ask {
+    position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20;
+    display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; white-space: nowrap;
+    background: rgba(255,255,255,.75); border: 1px solid rgba(255,255,255,.9); color: var(--ink-soft);
+    -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    font: 600 .82rem system-ui, sans-serif; box-shadow: 0 10px 30px -10px rgba(0,0,0,.3); cursor: pointer;
+}
+.tilt-ask[hidden] { display: none; }
+.tilt-ask .material-icons { font-size: 18px; }
+@media (max-height: 500px) { .tilt-ask { left: auto; right: 16px; transform: none; bottom: 12px; } }
+/* the logo stays readable over the photo wall on phones */
+@media (max-width: 768px) {
+    .auth-page .fixed-brand { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 12px; z-index: 30;
+        padding: 4px 14px 6px; border-radius: 14px; font-size: 1.6rem;
+        background: rgba(255,255,255,.62); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+        box-shadow: 0 8px 24px -12px rgba(0,0,0,.3); }
+}
+@media (min-width: 769px) and (max-height: 560px) {
+    .auth-page .fixed-brand { top: 10px; left: 12px; padding: 2px 12px 4px; border-radius: 12px; font-size: 1.5rem;
+        background: rgba(255,255,255,.62); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+}

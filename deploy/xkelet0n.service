@@ -1,0 +1,31 @@
+# systemd service: keeps the website running, restarts it if it crashes, starts it after a reboot.
+# install_app.sh copies this to /etc/systemd/system/xkelet0n.service and fills in __USER__ / __APP_DIR__.
+#
+# Useful commands on the server:
+#   sudo systemctl status xkelet0n      (is it running?)
+#   sudo systemctl restart xkelet0n     (after changing code)
+#   sudo journalctl -u xkelet0n -n 50   (last 50 log lines — look here when something breaks)
+
+[Unit]
+Description=xkelet0n photography website (Gunicorn)
+After=network.target
+
+[Service]
+User=__USER__
+Group=www-data
+WorkingDirectory=__APP_DIR__
+Environment="BEHIND_PROXY=1"
+Environment="SECURE_COOKIES=1"
+Environment="REQUIRE_LOGIN=1"
+Environment="ALLOW_REGISTRATION=1"
+# ✏️ --workers 2 suits the $4 server (512 MB). On a 1 GB+ server you can use 3.
+# --timeout 120 gives big photo uploads time to be resized.
+ExecStart=__APP_DIR__/venv/bin/gunicorn --workers 2 --timeout 120 \
+    --bind unix:/run/xkelet0n/xkelet0n.sock --umask 007 \
+    --access-logfile - --error-logfile - wsgi:app
+RuntimeDirectory=xkelet0n
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

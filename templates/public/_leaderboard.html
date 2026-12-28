@@ -1,0 +1,45 @@
+{#
+  PUZZLE LEADERBOARD — one row per player, showing their best game.
+  Used on the puzzle page, and sent again by the server after each solved game
+  (routes_public.py → puzzle_finish) so it updates without reloading.
+  Scoring rules: puzzle_score() in routes_public.py.  Look: .lb-* in static/css/puzzle.css
+#}
+<div class="lb-head">
+    <h2><span class="material-icons" aria-hidden="true">emoji_events</span>Leaderboard</h2>
+    <button type="button" class="lb-info" aria-expanded="false" aria-controls="lb-rules">How scoring works</button>
+</div>
+<p class="lb-rules" id="lb-rules" hidden>
+    Each solved puzzle scores <b>accuracy points</b> (pieces × 10 × fewest possible moves ÷ your moves)
+    plus a <b>time bonus</b> (pieces × 10 − seconds taken). Bigger puzzles are worth more.
+    Your best game is the one that counts, and you appear here only once.
+</p>
+
+{% if leaders %}
+<ol class="lb-list">
+    {% for row in leaders %}
+    {% set is_me = current_user.is_authenticated and row.user_id == current_user.id %}
+    <li class="lb-row{{ ' is-me' if is_me }}{{ ' is-podium is-' ~ loop.index if loop.index <= 3 }}">
+        <span class="lb-rank">{{ loop.index }}</span>
+        <span class="lb-name">{{ row.user.username }}{% if is_me %} <em>you</em>{% endif %}</span>
+        <span class="lb-detail">
+            {{ size_names.get((row.best_pieces ** 0.5)|round|int, '') }} · {{ row.best_moves }} moves ·
+            {{ '%02d:%02d'|format(row.best_seconds // 60, row.best_seconds % 60) }} ·
+            {{ row.games_played }} game{{ 's' if row.games_played != 1 }}
+        </span>
+        <span class="lb-score">{{ row.best_score }}</span>
+    </li>
+    {% endfor %}
+</ol>
+{% if my_score and my_rank and my_rank > leaders|length %}
+<ol class="lb-list lb-list-me" start="{{ my_rank }}">
+    <li class="lb-row is-me">
+        <span class="lb-rank">{{ my_rank }}</span>
+        <span class="lb-name">{{ current_user.username }} <em>you</em></span>
+        <span class="lb-detail">{{ my_score.games_played }} game{{ 's' if my_score.games_played != 1 }}</span>
+        <span class="lb-score">{{ my_score.best_score }}</span>
+    </li>
+</ol>
+{% endif %}
+{% else %}
+<p class="lb-empty">No scores yet. Solve a puzzle to take the top spot.</p>
+{% endif %}

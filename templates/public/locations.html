@@ -1,0 +1,107 @@
+{#
+  LOCATIONS PAGE — "Atlas" design  (URL: /locations   or   /locations?state=Maharashtra)
+
+  Left:  India map. States are shaded by how many photos they have (darker = more),
+         with a pulsing pin showing the count. Hover a state → a frosted card fans out
+         3 of its photos. Click → the map zooms into that state.
+  Right: side panel. Starts as a list of the states you've photographed; clicking a
+         state (on the map or in the list) shows its photos here — no page reload.
+         Category chips filter the photos; clicking a photo opens the full-screen viewer.
+
+  - Map shapes: templates/partials/_india_map.svg (don't edit by hand)
+  - Look: static/css/locations.css   ·   Behaviour: static/js/locations.js
+  - Data comes from locations() in routes_public.py
+#}
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import thumb_url, viewer_data, photo_heading %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/locations.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header atlas-header">
+    {# ✏️ EDIT: page title #}
+    <h1>Explore <span>Locations</span></h1>
+    <p class="atlas-sub">{{ total }} photo{{ 's' if total != 1 }} across {{ states|length }} state{{ 's' if states|length != 1 }}</p>
+</div>
+
+<div class="page-body">
+<div class="atlas{% if selected %} is-zoomed{% endif %}" id="atlas"
+     data-summary='{{ summary|tojson }}'
+     data-selected="{{ selected }}"
+     data-url="{{ url_for('public.locations') }}">
+
+    {# ---------- LEFT: the map ---------- #}
+    <div class="atlas-map" id="atlasMap">
+        {% include 'partials/_india_map.svg' %}
+        <div class="atlas-hover glass" id="atlasHover" aria-hidden="true"></div>
+        <div class="atlas-legend" aria-hidden="true"><span>Fewer</span><i></i><span>More photos</span></div>
+    </div>
+
+    {# ---------- RIGHT: the panel ---------- #}
+    <aside class="atlas-panel glass" id="atlasPanel" aria-live="polite">
+
+        {# overview: list of states you've photographed #}
+        <section class="atlas-view" data-view="overview" {% if selected %}hidden{% endif %}>
+            {# ✏️ EDIT: panel heading + hint #}
+            <h2>Where I've been</h2>
+            <p class="atlas-lead">Pick a state on the map or below.</p>
+            {% for st in states %}
+            {% set ps = groups[st] %}
+            <a class="state-card" href="{{ url_for('public.locations', state=st) }}" data-state="{{ st }}">
+                <img class="fade-img" src="{{ summary[st].thumbs[0] }}" alt="" loading="lazy">
+                <span class="state-card-text">
+                    <b>{{ st }}</b>
+                    <small>{{ summary[st].categories|join(', ') }}</small>
+                </span>
+                <span class="state-card-count">{{ ps|length }}</span>
+            </a>
+            {% else %}
+            <p class="atlas-lead">No photos yet.</p>
+            {% endfor %}
+        </section>
+
+        {# one view per state with photos (shown when that state is selected) #}
+        {% for st in states %}
+        {% set ps = groups[st] %}
+        <section class="atlas-view" data-view="{{ st }}" {% if selected != st %}hidden{% endif %}>
+            <button type="button" class="atlas-back"><span class="material-icons">arrow_back</span>All states</button>
+            <h2>{{ st }}</h2>
+            <p class="atlas-lead">{{ ps|length }} photo{{ 's' if ps|length != 1 }}</p>
+            {% if summary[st].categories|length > 1 %}
+            <div class="atlas-chips" role="group" aria-label="Filter by category">
+                <button type="button" class="atlas-chip is-on" data-cat="">All</button>
+                {% for c in summary[st].categories %}
+                <button type="button" class="atlas-chip" data-cat="{{ c }}">{{ c }}</button>
+                {% endfor %}
+            </div>
+            {% endif %}
+            <div class="atlas-thumbs" data-gallery>
+                {% for p in ps %}
+                <figure class="atlas-thumb" data-cat="{{ p.category }}" style="--i: {{ loop.index0 }}">
+                    <button type="button" {{ viewer_data(p) }} aria-label="Open {{ photo_heading(p) }}">
+                        <img class="fade-img" src="{{ thumb_url(p) }}" alt="{{ photo_heading(p) }}" loading="lazy">
+                    </button>
+                    <figcaption>{{ photo_heading(p) }}</figcaption>
+                </figure>
+                {% endfor %}
+            </div>
+        </section>
+        {% endfor %}
+
+        {# shown for states without photos #}
+        <section class="atlas-view" data-view="empty" {% if not selected or selected in states %}hidden{% endif %}>
+            <button type="button" class="atlas-back"><span class="material-icons">arrow_back</span>All states</button>
+            <h2 class="atlas-empty-name">{{ selected if selected not in states else '' }}</h2>
+            {# ✏️ EDIT: message for states with no photos #}
+            <p class="atlas-lead">No photos here yet — a trip for the future?</p>
+        </section>
+    </aside>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/locations.js') }}"></script>
+{% endblock %}

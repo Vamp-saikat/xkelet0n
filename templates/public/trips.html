@@ -1,0 +1,63 @@
+{#
+  TRIPS PAGE  (URL: /trips)
+  Upcoming/ongoing trips first (soonest first), then completed ones (newest first).
+  Trips are added from the Admin page. Styles are in the <style> block below.
+#}
+{% extends 'base.html' %}
+
+{# One trip box. Used twice below (upcoming list + completed list). #}
+{% macro trip_card(trip) %}
+<article class="panel trip-card status-{{ trip.status|lower }}">
+    <div class="d-flex justify-content-between gap-3">
+        <div>
+            <p class="eyebrow mb-1">
+                {{ trip.start_date|nice_date }}{% if trip.end_date %} — {{ trip.end_date|nice_date }}{% endif %}
+            </p>
+            <h2>{{ trip.title }}</h2>
+            {% if trip.itinerary %}<p class="itinerary">{{ trip.itinerary }}</p>{% endif %}
+        </div>
+        <div><span class="trip-badge">{{ trip.status }}</span></div>
+    </div>
+</article>
+{% endmacro %}
+
+{% block head %}
+<style>
+    .trip-card { margin-bottom: 30px; border-left: 4px solid var(--ink); }
+    .trip-card.status-completed { border-left-color: var(--accent); }
+    .trip-card h2 { font-weight: 300; margin-bottom: 15px; }
+    .itinerary { color: #666; max-width: 800px; white-space: pre-wrap; margin: 0; }
+    .trip-badge { display: inline-block; padding: 8px 15px; font-size: .75rem; letter-spacing: 1px; background: var(--ink); color: #fff; white-space: nowrap; }
+    .status-completed .trip-badge { background: var(--line); color: var(--ink); }
+    .trip-section-title { font-size: .8rem; letter-spacing: 3px; text-transform: uppercase; color: var(--accent); margin: 10px 0 20px; }
+    /* phones: status badge sits above the dates, the text gets the full width */
+    @media (max-width: 600px) {
+        .trip-card > .d-flex { flex-direction: column-reverse; gap: 10px !important; }
+        .trip-card h2 { font-size: 1.5rem; margin-bottom: 10px; }
+        .trip-badge { padding: 5px 11px; font-size: .68rem; }
+        .trip-card .eyebrow { letter-spacing: 2px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Our <span>Expeditions</span></h1>
+</div>
+
+<div class="page-body">
+    {% if upcoming %}
+    <h3 class="trip-section-title">Upcoming</h3>
+    {% for trip in upcoming %}{{ trip_card(trip) }}{% endfor %}
+    {% endif %}
+
+    {% if completed %}
+    <h3 class="trip-section-title">Completed</h3>
+    {% for trip in completed %}{{ trip_card(trip) }}{% endfor %}
+    {% endif %}
+
+    {% if not upcoming and not completed %}
+    <div class="empty-note">NO TRIPS PLANNED YET</div>
+    {% endif %}
+</div>
+{% endblock %}

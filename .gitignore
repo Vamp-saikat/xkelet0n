@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# Your data and secrets — they stay on your laptop / the server, never in GitHub:
+#   instance/  = database (accounts, password hashes), secret_key, .env (Google keys)
+#   static/uploads/ = your full-size photos and thumbnails
+instance/
+static/uploads/
+xkelet0n_upload.zip

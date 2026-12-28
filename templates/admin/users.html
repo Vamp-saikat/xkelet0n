@@ -1,0 +1,54 @@
+{#
+  ADMIN — VISITOR ACCOUNTS  (URL: /admin/users)
+  Lists everyone who signed up. Block = they can't log in until unblocked. Delete = account removed.
+  The admin account can't be blocked or deleted from here.
+#}
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import csrf %}
+{% block title %}Accounts | {{ site.SITE_NAME }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Visitor <span>Accounts</span></h1>
+    <a class="back-link" href="{{ url_for('admin.dashboard') }}">&larr; Back to hub</a>
+</div>
+<div class="page-body">
+    <p class="small text-muted mb-3">
+        Passwords are stored only as secure one-way hashes, so nobody — including you — can read them.
+        Viewers can browse every page but can't upload, edit or delete anything.
+    </p>
+    <div class="table-responsive">
+    <table class="table admin-table stack-table">
+        <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Joined</th><th>Last login</th><th>Logins</th><th></th></tr></thead>
+        <tbody>
+        {% for u in users %}
+        <tr>
+            <td>{{ u.username }}</td>
+            <td>{{ u.email }}</td>
+            <td>
+                <span class="badge-role {{ 'admin' if u.is_admin }}">{{ u.role }}</span>
+                {% if u.google_sub %}<span class="badge-role google" title="Has signed in with Google">Google</span>{% endif %}
+                {% if u.is_blocked %}<span class="badge-role blocked">Blocked</span>{% endif %}
+            </td>
+            <td class="text-nowrap">{{ u.created_at|nice_date }}</td>
+            <td class="text-nowrap">{{ u.last_login_at|nice_date if u.last_login_at else '—' }}</td>
+            <td>{{ u.login_count }}</td>
+            <td class="text-end text-nowrap">
+                {% if not u.is_admin %}
+                <form method="post" action="{{ url_for('admin.toggle_block', user_id=u.id) }}" class="d-inline">
+                    {{ csrf() }}<button class="icon-btn small-text">{{ 'Unblock' if u.is_blocked else 'Block' }}</button>
+                </form>
+                <form method="post" action="{{ url_for('admin.delete_user', user_id=u.id) }}" class="d-inline"
+                      data-confirm="Delete the account “{{ u.username }}”?">
+                    {{ csrf() }}<button class="icon-btn danger" title="Delete"><span class="material-icons">delete</span></button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

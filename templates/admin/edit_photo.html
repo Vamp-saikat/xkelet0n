@@ -1,0 +1,24 @@
+{# ADMIN — EDIT ONE PHOTO (URL: /admin/photos/<id>/edit). Fields come from admin/_photo_fields.html #}
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import csrf, thumb_url %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Edit <span>Capture #{{ photo.id }}</span></h1>
+    <a class="back-link" href="{{ url_for('admin.dashboard') }}">&larr; Back to hub</a>
+</div>
+<div class="page-body" style="max-width: 700px;">
+    <div class="panel">
+        <img class="edit-preview" src="{{ thumb_url(photo) }}" alt="">
+        {% if photo.original_name or photo.camera %}
+        <p class="small text-muted">{{ photo.original_name }}{% if photo.camera %} · {{ photo.camera }}{% endif %}</p>
+        {% endif %}
+        <form method="post">
+            {{ csrf() }}
+            {% include 'admin/_photo_fields.html' %}
+            <button type="submit" class="btn-dark-block">Save changes</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

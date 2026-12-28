@@ -1,0 +1,32 @@
+{#
+  SIGN-UP PAGE  (URL: /register) — creates a VIEWER account (can browse, can't change anything).
+  Same "contact sheet" design as the login page, see auth/_auth_layout.html
+  ✏️ Headline and subtitle are the two blocks right below.
+  The rules (username 3–30 chars, password 8+) are checked again in routes_auth.py.
+#}
+{% extends 'auth/_auth_layout.html' %}
+{% from 'partials/_macros.html' import csrf, auth_field, google_button with context %}
+{% block title %}Create account | {{ site.SITE_NAME }}{% endblock %}
+
+{% block auth_title %}Join the <span>gallery</span>{% endblock %}
+{% block auth_subtitle %}A free account lets you browse every photo, map and trip.{% endblock %}
+
+{% block auth_form %}
+{{ google_button('Sign up with Google') }}
+<form method="post" class="auth-form" novalidate data-register>
+    {{ csrf() }}
+    {{ auth_field('username', 'Username', value=form.username, autocomplete='username',
+                  extra='autofocus pattern="[A-Za-z0-9_.]{3,30}" data-hint="3–30 letters, numbers, _ or ."') }}
+    {{ auth_field('email', 'Email', type='email', value=form.email, autocomplete='email') }}
+    {{ auth_field('password', 'Password (8+ characters)', type='password', autocomplete='new-password', extra='minlength="8"') }}
+    {{ auth_field('confirm', 'Repeat password', type='password', autocomplete='new-password', extra='minlength="8"') }}
+    <p class="caps-warning" hidden>Caps Lock is on</p>
+
+    <button type="submit" class="auth-submit">
+        <span class="auth-submit-label">Create account</span>
+        <span class="material-icons">arrow_forward</span>
+    </button>
+</form>
+{% endblock %}
+
+{% block auth_footer %}Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a>{% endblock %}

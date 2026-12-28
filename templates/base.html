@@ -1,0 +1,274 @@
+{#
+  BASE LAYOUT — shared by every page.
+  Contains: browser-tab title, sidebar menu, the "xkelet0n" logo, pop-up messages,
+  the full-screen photo viewer and the footer.
+  Every other page starts with {% extends 'base.html' %} and fills in {% block content %}.
+#}
+<!DOCTYPE html>
+<html lang="en">
+{# The "js" class lets CSS know JavaScript is running (used for the photo fade-in). #}
+<head>
+    <script>document.documentElement.classList.add("js")</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    {# Browser tab title + search/social preview text. Change the words in site_settings.py. #}
+    <title>{% block title %}{{ site.SITE_NAME }} | {{ site.SITE_TAGLINE }}{% endblock %}</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="description" content="{{ site.SITE_DESCRIPTION }}">
+    <meta property="og:title" content="{{ site.SITE_NAME }} | {{ site.SITE_TAGLINE }}">
+    <meta property="og:description" content="{{ site.SITE_DESCRIPTION }}">
+    <meta property="og:image" content="{{ url_for('static', filename='images/hero.jpg', _external=True) }}">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90' font-family='Georgia'>x</text></svg>">
+    {# Bootstrap (layout grid + form styles) and the icon font, stored locally in static/vendor/ #}
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/material-icons/material-icons.css') }}">
+    {# Your own styles — loaded last so they win over Bootstrap #}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/gallery.css') }}">
+    {% block head %}{% endblock %}
+</head>
+{% from 'partials/_macros.html' import social_icon, social_handle %}
+<body class="{% block body_class %}{% endblock %}">
+    {# The sidebar is hidden on the login/sign-up pages when login is required #}
+    {% set show_nav = current_user.is_authenticated or not config.REQUIRE_LOGIN %}
+
+    {% if show_nav %}
+    {# 'active' marks the page you're on in the menu #}
+    {% set ep = request.endpoint or '' %}
+    {% macro nav_link(endpoint, icon, label, extra='') -%}
+    <a href="{{ url_for(endpoint) }}" class="{{ extra }}{{ ' active' if ep == endpoint or (endpoint == 'public.categories' and ep == 'public.category_detail') or (endpoint == 'admin.dashboard' and ep.startswith('admin.')) }}"
+       {% if ep == endpoint %}aria-current="page"{% endif %}><span class="material-icons">{{ icon }}</span><span class="nav-text">{{ label }}</span></a>
+    {%- endmacro %}
+    <nav class="sidebar" aria-label="Main">
+        <div class="nav-items">
+            {# ✏️ SIDEBAR MENU. Each link = an icon + a label.
+           Icon names come from https://fonts.google.com/icons (e.g. "photo_camera").
+           To add a page: add a route in routes_public.py, a template in templates/public/, and a line here. #}
+            {{ nav_link('public.home', 'home', 'Home') }}
+            {{ nav_link('public.categories', 'category', 'Categories') }}
+            {{ nav_link('public.locations', 'place', 'Locations') }}
+            {{ nav_link('public.trips', 'map', 'Trips') }}
+            {{ nav_link('public.puzzle', 'extension', 'Puzzle') }}
+            {{ nav_link('public.about', 'person', 'About') }}
+            {# Admin link: only visible to the admin #}
+            {% if current_user.is_authenticated and current_user.is_admin %}
+            {{ nav_link('admin.dashboard', 'admin_panel_settings', 'Admin', 'nav-admin') }}
+            {% endif %}
+        </div>
+        {# Log out / Log in button at the bottom of the sidebar #}
+        <div class="nav-bottom">
+            {% if current_user.is_authenticated %}
+            <form method="post" action="{{ url_for('auth.logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="nav-link-btn" title="Log out ({{ current_user.username }})">
+                    <span class="material-icons">logout</span><span class="nav-text">Log out</span>
+                </button>
+            </form>
+            {% else %}
+            <a href="{{ url_for('auth.login') }}"><span class="material-icons">login</span><span class="nav-text">Log in</span></a>
+            {% endif %}
+        </div>
+    </nav>
+    {% endif %}
+
+    {# Logo: shows "x", expands to "xkelet0n" when the sidebar is hovered. ✏️ Change the letters here. #}
+    <div class="fixed-brand {% if not show_nav %}no-nav{% endif %}">
+        <a href="{{ url_for('public.home') }}">x<span class="brand-suffix">kelet0n</span></a>
+    </div>
+
+    {# ---------- TOP-RIGHT BAR (every page with the menu) ----------
+       Social icons (links in site_settings.SOCIAL_LINKS — empty ones are hidden),
+       the admin's new-message counter, and the Contact button that opens the panel below.
+       Look: static/css/main.css (section 8) · Behaviour: static/js/contact.js #}
+    {% if show_nav %}
+    <div class="topbar" id="topbar">
+        {% for name, link in site.SOCIAL_LINKS.items() if link %}
+        <a class="topbar-icon topbar-{{ name }}" href="{{ link }}" target="_blank" rel="noopener"
+           aria-label="{{ name|title }} ({{ social_handle(link) }})" title="{{ name|title }}">{{ social_icon(name) }}</a>
+        {% endfor %}
+        {# admin only: your Inbox (feedback + comments). The red number = unread messages. #}
+        {% if current_user.is_authenticated and current_user.is_admin %}
+        <a class="topbar-icon topbar-inbox" href="{{ url_for('admin.inbox') }}" title="Inbox"
+           aria-label="Inbox{{ ', %d new messages' % unread_messages if unread_messages }}"><span class="material-icons">inbox</span>{% if unread_messages %}<span class="topbar-badge">{{ unread_messages }}</span>{% endif %}</a>
+        {% endif %}
+        <button type="button" class="topbar-contact" id="contactOpen" aria-haspopup="dialog" aria-controls="contactPanel">
+            <span class="material-icons" aria-hidden="true">mail_outline</span><span class="topbar-contact-label">Contact</span>
+        </button>
+    </div>
+
+    {# ---------- FEEDBACK BUTTON (always visible; for the admin it is an "Inbox" button) ----------
+       Computers: a tab on the right edge. Phones: a round button above the bottom menu.
+       It opens the Contact panel with "Feedback" already chosen. After ~30 s on the site, a small
+       bubble invites first-time visitors once (static/js/contact.js). Look: main.css (Feedback button). #}
+    {% if current_user.is_authenticated and current_user.is_admin %}
+    {# for you (admin) the same tab says "Inbox" and opens the messages visitors sent #}
+    <a class="feedback-tab feedback-tab-admin" href="{{ url_for('admin.inbox') }}" title="Your Inbox: feedback and comments">
+        <span class="material-icons" aria-hidden="true">inbox</span><span class="feedback-tab-label">Inbox</span>
+        {% if unread_messages %}<span class="feedback-tab-badge">{{ unread_messages }}</span>{% endif %}
+    </a>
+    {% else %}
+    <button type="button" class="feedback-tab" data-feedback-open aria-haspopup="dialog" aria-controls="contactPanel">
+        <span class="material-icons" aria-hidden="true">rate_review</span><span class="feedback-tab-label">Feedback</span>
+    </button>
+    <div class="feedback-nudge" id="feedbackNudge" role="status" hidden>
+        <button type="button" class="feedback-nudge-text" data-feedback-open>
+            <b>Enjoying the photos?</b><span>Tell me what you think →</span>
+        </button>
+        <button type="button" class="feedback-nudge-close" aria-label="Dismiss"><span class="material-icons">close</span></button>
+    </div>
+    {% endif %}
+
+    {# ---------- CONTACT PANEL (slides in from the right) ----------
+       ✏️ The words come from site_settings.py: CONTACT_NOTE, CONTACT_EMAIL, FEEDBACK_TYPES.
+       Messages are saved and shown to you at Admin → Inbox (routes_social.py → send_feedback). #}
+    <div class="contact" id="contactPanel" role="dialog" aria-modal="true" aria-labelledby="contactTitle" hidden>
+        <div class="contact-backdrop" data-contact-close></div>
+        <aside class="contact-sheet">
+            <button type="button" class="contact-close" data-contact-close aria-label="Close"><span class="material-icons">close</span></button>
+            <p class="contact-eyebrow">Contact &amp; feedback</p>
+            <h2 id="contactTitle">Let&rsquo;s <span>talk</span></h2>
+            <p class="contact-note">{{ site.CONTACT_NOTE }}</p>
+
+            <div class="contact-links">
+                {% for name, link in site.SOCIAL_LINKS.items() if link %}
+                <a class="contact-link contact-link-{{ name }}" href="{{ link }}" target="_blank" rel="noopener">
+                    <span class="contact-link-icon">{{ social_icon(name) }}</span>
+                    <span><b>{{ social_handle(link) }}</b><small>{{ 'Follow' if name != 'youtube' else 'Subscribe' }} on {{ 'YouTube' if name == 'youtube' else name|title }}</small></span>
+                    <span class="material-icons contact-link-go" aria-hidden="true">north_east</span>
+                </a>
+                {% endfor %}
+                {% if site.CONTACT_EMAIL %}
+                <a class="contact-link" href="mailto:{{ site.CONTACT_EMAIL }}">
+                    <span class="contact-link-icon"><span class="material-icons">alternate_email</span></span>
+                    <span><b>{{ site.CONTACT_EMAIL }}</b><small>Write an email</small></span>
+                    <span class="material-icons contact-link-go" aria-hidden="true">north_east</span>
+                </a>
+                {% endif %}
+            </div>
+
+            <form class="contact-form" id="feedbackForm" data-url="{{ url_for('social.send_feedback') }}" novalidate>
+                <p class="contact-label">Send a message</p>
+                <div class="contact-kinds" role="radiogroup" aria-label="What is it about?">
+                    {% for kind in site.FEEDBACK_TYPES %}
+                    <label class="contact-kind"><input type="radio" name="kind" value="{{ kind }}" {{ 'checked' if loop.first }}><span>{{ kind }}</span></label>
+                    {% endfor %}
+                </div>
+                {% if not current_user.is_authenticated %}
+                <input class="contact-input" name="name" placeholder="Your name" maxlength="60" autocomplete="name">
+                <input class="contact-input" name="email" type="email" placeholder="Your email (so I can reply)" maxlength="120" autocomplete="email">
+                {% endif %}
+                <textarea class="contact-input" name="message" rows="5" maxlength="{{ site.FEEDBACK_MAX_LENGTH }}"
+                          placeholder="What would you like to say?" aria-label="Your message"></textarea>
+                <div class="contact-foot">
+                    <span class="contact-count"><span id="contactCount">0</span> / {{ site.FEEDBACK_MAX_LENGTH }}</span>
+                    <button type="submit" class="contact-send"><span>Send</span><span class="material-icons">send</span></button>
+                </div>
+                <p class="contact-error" role="alert" hidden></p>
+                {% if current_user.is_authenticated %}
+                <p class="contact-from">Sent as <b>{{ current_user.username }}</b> · {{ current_user.email }}, so I can reply.</p>
+                {% endif %}
+            </form>
+
+            <div class="contact-done" hidden>
+                <span class="material-icons">mark_email_read</span>
+                <h3>Thank you!</h3>
+                <p>Your message reached {{ site.SITE_NAME }}. I&rsquo;ll reply by email if it needs an answer.</p>
+                <button type="button" class="contact-again">Send another message</button>
+            </div>
+        </aside>
+    </div>
+    {% endif %}
+
+    {# Full-screen photo viewer. Opens from any element with data-lightbox (see partials/_macros.html).
+       ← → keys or swipe = previous/next · space or ▶ = slideshow · Esc, ✕ or click the dark area = close · tap the photo = hide controls #}
+    <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer" aria-hidden="true">
+        <div class="lb-stage"><img class="lb-img" id="lb-img" src="" alt=""></div>
+        <div class="lb-top glass-dark">
+            <span class="lb-count" id="lb-count"></span>
+            <button type="button" class="lb-btn lb-play" aria-label="Play slideshow"><span class="material-icons">play_arrow</span></button>
+            <button type="button" class="lb-btn lb-close" aria-label="Close"><span class="material-icons">close</span></button>
+            <span class="lb-progress" aria-hidden="true"></span>
+        </div>
+        <button type="button" class="lb-btn lb-prev glass-dark" aria-label="Previous photo"><span class="material-icons">chevron_left</span></button>
+        <button type="button" class="lb-btn lb-next glass-dark" aria-label="Next photo"><span class="material-icons">chevron_right</span></button>
+        <div class="lb-caption glass-dark">
+            <div class="lb-caption-row">
+                <div class="lb-caption-text">
+                    <h2 id="lb-title"></h2>
+                    <p id="lb-place"></p>
+                </div>
+                {# ♥ and 💬 — behaviour in static/js/social.js. Double-tap the photo to like it too. #}
+                <div class="lb-actions">
+                    <button type="button" class="lb-act lb-like" aria-pressed="false" aria-label="Like this photo">
+                        <span class="material-icons">favorite_border</span><span class="lb-like-count">0</span></button>
+                    <button type="button" class="lb-act lb-talk" aria-expanded="false" aria-controls="lbComments" aria-label="Comments">
+                        <span class="material-icons">chat_bubble_outline</span><span class="lb-talk-count">0</span></button>
+                </div>
+            </div>
+            <ul class="lb-meta" id="lb-meta"></ul>
+        </div>
+        <span class="lb-burst material-icons" aria-hidden="true">favorite</span>
+
+        {# comments panel: right side on computers, slides up from the bottom on phones #}
+        <aside class="lb-comments" id="lbComments" aria-label="Comments"
+               data-logged-in="{{ 1 if current_user.is_authenticated else 0 }}" data-login="{{ url_for('auth.login') }}">
+            <header class="lbc-head">
+                <h3>Comments <span class="lbc-count" id="lbcCount"></span></h3>
+                <button type="button" class="lb-btn lbc-close" aria-label="Close comments"><span class="material-icons">close</span></button>
+            </header>
+            <ol class="lbc-list" id="lbcList"></ol>
+            <p class="lbc-empty" id="lbcEmpty">No comments yet. Say something nice!</p>
+            {% if current_user.is_authenticated %}
+            <form class="lbc-form" id="lbcForm">
+                <textarea id="lbcText" rows="1" maxlength="{{ site.COMMENT_MAX_LENGTH }}" placeholder="Add a comment…" aria-label="Your comment"></textarea>
+                <button type="submit" class="lbc-send" aria-label="Post comment" disabled><span class="material-icons">send</span></button>
+            </form>
+            <p class="lbc-error" id="lbcError" role="alert" hidden></p>
+            {% else %}
+            <p class="lbc-login"><a href="{{ url_for('auth.login') }}">Log in</a> to like and comment.</p>
+            {% endif %}
+        </aside>
+    </div>
+
+    {# Optional full-screen background a page can add behind everything (used by login/sign-up) #}
+    {% block background %}{% endblock %}
+
+    <main class="main-content {% if not show_nav %}no-nav{% endif %}">
+        {# Pop-up messages like "Photo published." — they fade out after 5 seconds.
+           Login/sign-up override this block and show messages inside the form instead. #}
+        {% block flashes %}
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-stack">
+            {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+        {% endblock %}
+
+        {% block content %}{% endblock %}
+        {# ✏️ EDIT: footer text #}
+        {% block footer %}<footer>made with <span class="heart">❤</span> by {{ site.SITE_NAME }}</footer>{% endblock %}
+    </main>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {# flip cards, 3D tilt, filter/sort toolbar, scroll-in animation #}
+    <script src="{{ url_for('static', filename='js/gallery.js') }}"></script>
+    {# likes + comments in the photo viewer, and the Contact panel #}
+    <script src="{{ url_for('static', filename='js/social.js') }}"></script>
+    {% if show_nav %}<script src="{{ url_for('static', filename='js/contact.js') }}"></script>{% endif %}
+    {# logs you out after idle_minutes of no activity (IDLE_TIMEOUT_MINUTES in config.py) #}
+    {% if current_user.is_authenticated and idle_minutes %}
+    <div class="idle-warn" id="idleWarn" role="alertdialog" aria-live="assertive" hidden>
+        <span class="material-icons" aria-hidden="true">hourglass_bottom</span>
+        <p>Still there? You'll be logged out in <b id="idleCount">60</b>s.</p>
+        <button type="button" id="idleStay">Stay logged in</button>
+    </div>
+    <script src="{{ url_for('static', filename='js/idle.js') }}"
+            data-minutes="{{ '%g'|format(idle_minutes) }}" data-ping="{{ url_for('auth.ping') }}" defer></script>
+    {% endif %}
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,32 @@
+{#
+  LOGIN PAGE  (URL: /login) — "contact sheet" design, see auth/_auth_layout.html
+  ✏️ Headline and subtitle are the two blocks right below.
+  The "Create an account" link only appears when sign-up is switched on
+  (ALLOW_REGISTRATION in config.py / .env.example).
+  The "Continue with Google" button only appears once GOOGLE_CLIENT_ID/SECRET are set (instance/.env).
+#}
+{% extends 'auth/_auth_layout.html' %}
+{% from 'partials/_macros.html' import csrf, auth_field, google_button with context %}
+{% block title %}Log in | {{ site.SITE_NAME }}{% endblock %}
+
+{% block auth_title %}Pick up where <span>you left off</span>{% endblock %}
+{% block auth_subtitle %}Log in to browse every capture.{% endblock %}
+
+{% block auth_form %}
+{{ google_button() }}
+<form method="post" class="auth-form" novalidate>
+    {{ csrf() }}
+    {{ auth_field('username', 'Username or email', value=username, autocomplete='username', extra='autofocus') }}
+    {{ auth_field('password', 'Password', type='password', autocomplete='current-password') }}
+    <p class="caps-warning" hidden>Caps Lock is on</p>
+
+    <button type="submit" class="auth-submit">
+        <span class="auth-submit-label">Log in</span>
+        <span class="material-icons">arrow_forward</span>
+    </button>
+</form>
+{% endblock %}
+
+{% block auth_footer %}
+{% if allow_registration %}New here? <a href="{{ url_for('auth.register') }}">Create an account</a>{% endif %}
+{% endblock %}

@@ -1,0 +1,78 @@
+{#
+  ADMIN — INBOX  (URL: /admin/inbox)   · only the admin can open this
+  Top: messages sent from the "Contact" panel (top right of every page), newest first.
+       Bold = unread. "Reply by email" opens your mail app with their address filled in.
+  Bottom: the 50 latest comments on your photos, with a delete button.
+  Routes: routes_admin.py → inbox, toggle_read, read_all, delete_message, delete_comment
+#}
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import csrf, thumb_url %}
+{% block title %}Inbox | {{ site.SITE_NAME }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Your <span>Inbox</span></h1>
+    <a class="back-link" href="{{ url_for('admin.dashboard') }}">&larr; Back to hub</a>
+</div>
+
+<div class="page-body">
+    <div class="inbox-head">
+        <h6 class="admin-table-title">Messages · {{ unread }} unread</h6>
+        {% if unread %}
+        <form method="post" action="{{ url_for('admin.read_all') }}">{{ csrf() }}
+            <button class="icon-btn small-text">Mark all as read</button></form>
+        {% endif %}
+    </div>
+
+    <div class="inbox-list">
+    {% for m in messages %}
+        <article class="inbox-msg{{ ' is-unread' if not m.is_read }}" id="msg-{{ m.id }}">
+            <div class="inbox-msg-head">
+                <span class="badge-role kind-{{ m.kind|lower|replace(' ', '-') }}">{{ m.kind }}</span>
+                <b>{{ m.name }}</b>
+                <span class="inbox-email">{{ m.email }}</span>
+                <span class="inbox-when">{{ m.created_at|nice_date }} · {{ m.created_at.strftime('%H:%M') }} UTC</span>
+            </div>
+            <p class="inbox-text">{{ m.message }}</p>
+            <div class="inbox-msg-foot">
+                <a class="icon-btn small-text" href="mailto:{{ m.email }}?subject={{ ('Re: your ' ~ m.kind|lower ~ ' on ' ~ site.SITE_NAME)|urlencode }}">
+                    <span class="material-icons">reply</span> Reply by email</a>
+                <form method="post" action="{{ url_for('admin.toggle_read', message_id=m.id) }}" class="d-inline">{{ csrf() }}
+                    <button class="icon-btn small-text">{{ 'Mark unread' if m.is_read else 'Mark read' }}</button></form>
+                <form method="post" action="{{ url_for('admin.delete_message', message_id=m.id) }}" class="d-inline"
+                      data-confirm="Delete this message from {{ m.name }}?">{{ csrf() }}
+                    <button class="icon-btn danger" title="Delete"><span class="material-icons">delete</span></button></form>
+            </div>
+        </article>
+    {% else %}
+        <p class="text-muted">No messages yet. They arrive here when someone uses <b>Contact</b> (top right of every page).</p>
+    {% endfor %}
+    </div>
+
+    <h6 class="admin-table-title mt-5" id="comments">Latest comments</h6>
+    <div class="table-responsive">
+    <table class="table admin-table stack-table">
+        <thead><tr><th></th><th>Photo</th><th>By</th><th>Comment</th><th>When</th><th></th></tr></thead>
+        <tbody>
+        {% for c in comments %}
+        <tr>
+            <td><img class="admin-thumb" src="{{ thumb_url(c.photo) }}" alt="" loading="lazy"></td>
+            <td>#{{ c.photo_id }}</td>
+            <td>{{ c.user.username }}</td>
+            <td class="inbox-comment">{{ c.text }}</td>
+            <td class="text-nowrap">{{ c.created_at|nice_date }}</td>
+            <td class="text-end">
+                <form method="post" action="{{ url_for('admin.delete_comment', comment_id=c.id) }}"
+                      data-confirm="Delete this comment by {{ c.user.username }}?">{{ csrf() }}
+                    <button class="icon-btn danger" title="Delete"><span class="material-icons">delete</span></button></form>
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-muted">No comments yet.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

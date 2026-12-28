@@ -1,0 +1,21 @@
+{# Trip form fields, shared by "add" and "edit". Pass `trip` to pre-fill. #}
+<label class="field-label">Trip destination</label>
+<input name="title" class="form-control mb-3" value="{{ trip.title if trip else '' }}" placeholder="e.g. Brahmatal" required>
+
+<div class="row mb-3">
+    <div class="col"><label class="field-label">Start</label>
+        <input type="date" name="start_date" class="form-control" value="{{ trip.start_date.isoformat() if trip and trip.start_date else '' }}"></div>
+    <div class="col"><label class="field-label">End</label>
+        <input type="date" name="end_date" class="form-control" value="{{ trip.end_date.isoformat() if trip and trip.end_date else '' }}"></div>
+</div>
+
+{# Status choices come from TRIP_STATUSES in site_settings.py ("Completed" trips are listed separately) #}
+<label class="field-label">Status</label>
+<select name="status" class="form-select mb-3">
+    {% for s in site.TRIP_STATUSES %}
+    <option value="{{ s }}" {% if (trip and trip.status == s) or (not trip and loop.first) %}selected{% endif %}>{{ s }}</option>
+    {% endfor %}
+</select>
+
+<label class="field-label">Itinerary</label>
+<textarea name="itinerary" class="form-control mb-4" rows="4" placeholder="Rishikesh → Lohajung → …">{{ trip.itinerary if trip else '' }}</textarea>

@@ -1,0 +1,15 @@
+{#
+  ERROR PAGE — used for 403 (not allowed), 404 (not found), 413 (file too big), 400.
+  The messages themselves are written in app.py, in the "error pages" section.
+#}
+{% extends 'base.html' %}
+{% block title %}{{ code }} | {{ site.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+    <div class="text-center">
+        <p class="eyebrow">Error {{ code }}</p>
+        <h1 style="font-weight:300;">{{ message }}</h1>
+        <a class="back-link" href="{{ url_for('public.home') }}">&larr; Go home</a>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,67 @@
+{#
+  SHARED LAYOUT FOR LOGIN + SIGN-UP — the "contact sheet" design.
+  Behind the form: a tilted 3D wall of your newest photos (prints). It leans with the mouse,
+  and the prints nearest the cursor lift up and come into colour. On phones it follows
+  your finger, or drifts slowly by itself.
+  - The photos come from _wall_photos() in routes_auth.py (newest 24, repeated to fill the wall)
+  - Look: static/css/auth.css   ·   Movement + form helpers: static/js/auth.js
+  Pages using this file fill in: auth_title, auth_subtitle, auth_form, auth_footer.
+#}
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import thumb_url %}
+
+{% block body_class %}auth-page{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+{% endblock %}
+
+{# ---------- the wall of prints (behind everything) ---------- #}
+{% block background %}
+<div class="auth-scene" id="authScene" aria-hidden="true">
+    {% if wall_photos %}
+    {# ✏️ 49 prints = 7 columns × 7 rows (extra rows fill tall phone screens); photos repeat if you have fewer #}
+    <div class="print-wall" id="printWall">
+        {% for i in range(49) %}
+        {% set photo = wall_photos[(i * 3 + i // 7) % wall_photos|length] %}
+        <div class="print"><img src="{{ thumb_url(photo) }}" alt="" decoding="async"></div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    <div class="print-veil"></div>
+</div>
+{# iPhone only: Safari needs a tap before the wall may follow the phone's movement (static/js/auth.js) #}
+<button type="button" class="tilt-ask" id="tiltAsk" hidden>
+    <span class="material-icons" aria-hidden="true">screen_rotation</span>Move the wall with your phone
+</button>
+{% endblock %}
+
+{# messages are shown inside the card instead of the top-right pop-ups #}
+{% block flashes %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block content %}
+{% set messages = get_flashed_messages(with_categories=true) %}
+<div class="auth-stage">
+    <div class="auth-card{% if messages|selectattr(0, 'equalto', 'error')|list %} shake{% endif %}" id="authCard">
+        <h1>{% block auth_title %}{% endblock %}</h1>
+        <p class="auth-sub">{% block auth_subtitle %}{% endblock %}</p>
+
+        {# server messages (wrong password, username taken, logged out…) #}
+        <div class="auth-messages" role="alert">
+            {% for category, message in messages %}
+            <p class="auth-msg auth-msg-{{ category }}">{{ message }}</p>
+            {% endfor %}
+        </div>
+
+        {% block auth_form %}{% endblock %}
+
+        <p class="auth-alt">{% block auth_footer %}{% endblock %}</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+{% endblock %}
+

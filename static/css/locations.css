@@ -1,0 +1,123 @@
+/* =========================================================
+   Locations page — "Atlas" design
+   Layout: map (left) + frosted side panel (right); stacked on phones.
+   ✏️ Shading colours for states with photos are the --heat-* variables below.
+   ========================================================= */
+.atlas {
+    --heat-1: #b5a499;      /* ✏️ a few photos  */
+    --heat-2: #6b5e55;      /* ✏️ some photos   */
+    --heat-3: #2d2a28;      /* ✏️ most photos   */
+    --no-photos: #ddd6d0;   /* ✏️ states without photos */
+    display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, .9fr); gap: 3vw;
+    height: max(520px, calc(100vh - 210px));
+}
+.atlas-header { margin-bottom: 18px; }
+.atlas-sub { margin: 2px 0 0; font-family: system-ui, sans-serif; font-size: .9rem; color: #7d726b; }
+
+/* ---------- the map ---------- */
+.atlas-map { position: relative; min-height: 0; overflow: hidden; border-radius: 18px; transition: background .5s; }   /* keeps the zoomed map inside its box */
+.atlas.is-zoomed .atlas-map { background: rgba(255,255,255,.4); box-shadow: inset 0 0 0 1px rgba(255,255,255,.8); }
+#india-map { width: 100%; height: 100%; display: block; overflow: hidden; }
+#india-map path {
+    fill: var(--no-photos); stroke: #fff; stroke-width: .7; vector-effect: non-scaling-stroke; cursor: pointer;
+    transition: fill .3s, opacity .4s;
+}
+#india-map path.heat-1 { fill: var(--heat-1); }
+#india-map path.heat-2 { fill: var(--heat-2); }
+#india-map path.heat-3 { fill: var(--heat-3); }
+#india-map path:hover, #india-map path.is-hl { fill: var(--accent-dark); }
+#india-map path[class*="heat-"]:hover, #india-map path[class*="heat-"].is-hl { fill: #141210; }
+.atlas.is-zoomed #india-map path:not(.is-selected) { opacity: .35; }
+#india-map path:focus-visible { outline: none; stroke: var(--ink); stroke-width: 2; }
+
+/* pins with the photo count */
+.atlas-pin { cursor: pointer; }
+.atlas-pin .pin-core { fill: #fff; stroke: var(--ink-soft); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.atlas-pin .pin-pulse { fill: none; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke;
+    transform-box: fill-box; transform-origin: center; animation: atlas-pulse 2.2s ease-out infinite; }
+.atlas-pin text { font: 600 13px system-ui, sans-serif; fill: var(--ink-soft); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+@keyframes atlas-pulse { from { transform: scale(.6); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
+
+/* hover card with a fan of 3 photos */
+.atlas-hover {
+    position: absolute; z-index: 5; width: 230px; padding: 12px; border-radius: 16px; pointer-events: none;
+    background: rgba(255,255,255,.72); border-color: rgba(255,255,255,.95);
+    box-shadow: 0 20px 40px -20px rgba(30,20,10,.55);
+    opacity: 0; transform: translate(-50%, calc(-100% - 18px)) scale(.94);
+    transition: opacity .2s, transform .25s var(--ease);
+}
+.atlas-hover.is-shown { opacity: 1; transform: translate(-50%, calc(-100% - 18px)) scale(1); }
+.atlas-hover .fan { position: relative; height: 92px; margin-bottom: 8px; }
+.atlas-hover .fan img { position: absolute; top: 4px; left: 50%; width: 120px; height: 80px; object-fit: cover;
+    border: 3px solid #fff; border-radius: 6px; box-shadow: 0 6px 14px -6px rgba(0,0,0,.5); }
+.atlas-hover h4 { margin: 0; font-weight: 400; font-size: 1.05rem; }
+.atlas-hover p { margin: 0; font-family: system-ui, sans-serif; font-size: .75rem; color: #7d726b; }
+
+.atlas-legend { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 8px;
+    font-family: system-ui, sans-serif; font-size: .75rem; color: #7d726b; }
+.atlas-legend i { width: 90px; height: 8px; border-radius: 4px;
+    background: linear-gradient(90deg, var(--no-photos), var(--heat-1), var(--heat-2), var(--heat-3)); }
+
+/* ---------- the side panel ---------- */
+.atlas-panel {
+    border-radius: 20px; padding: 22px; overflow-y: auto; min-height: 0;
+    background: rgba(255,255,255,.6); border-color: rgba(255,255,255,.9);
+    box-shadow: 0 30px 60px -40px rgba(30,20,10,.5);
+}
+.atlas-view { animation: atlas-in .45s var(--ease); }
+@keyframes atlas-in { from { opacity: 0; transform: translateY(10px); } }
+.atlas-panel h2 { margin: 0 0 4px; font-weight: 400; font-size: 1.6rem; }
+.atlas-lead { margin: 0 0 16px; font-family: system-ui, sans-serif; font-size: .82rem; color: #7d726b; }
+
+.state-card {
+    display: grid; grid-template-columns: 92px 1fr auto; gap: 14px; align-items: center;
+    padding: 10px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 14px;
+    background: rgba(255,255,255,.75); color: var(--ink); text-decoration: none;
+    transition: transform .25s var(--ease), box-shadow .25s, border-color .25s;
+}
+.state-card:hover, .state-card.is-hl { transform: translateX(4px); border-color: var(--accent); box-shadow: 0 12px 24px -16px rgba(30,20,10,.5); color: var(--ink); }
+.state-card img { width: 92px; height: 62px; object-fit: cover; border-radius: 9px; background: var(--line); }
+.state-card-text b { display: block; font-weight: 400; font-size: 1.05rem; }
+.state-card-text small { font-family: system-ui, sans-serif; font-size: .75rem; color: #7d726b; }
+.state-card-count { font: 600 1.25rem system-ui, sans-serif; color: var(--accent-dark); padding-right: 6px; }
+
+.atlas-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 12px; padding: 6px 12px 6px 8px;
+    border: 1px solid var(--line); border-radius: 999px; background: #fff; cursor: pointer;
+    font-family: system-ui, sans-serif; font-size: .8rem; color: var(--ink-soft); transition: border-color .2s; }
+.atlas-back:hover { border-color: var(--accent); }
+.atlas-back .material-icons { font-size: 16px; }
+
+.atlas-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.atlas-chip { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.8); cursor: pointer;
+    font-family: system-ui, sans-serif; font-size: .78rem; color: var(--ink-soft); transition: background .2s, color .2s; }
+.atlas-chip.is-on { background: var(--ink-soft); border-color: var(--ink-soft); color: #fff; }
+
+.atlas-thumbs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.atlas-thumb { position: relative; margin: 0; border-radius: 12px; overflow: hidden; aspect-ratio: 4 / 3; background: var(--line);
+    animation: atlas-rise .5s var(--ease) both; animation-delay: calc(var(--i) * 60ms); }
+.atlas-thumb.is-hidden { display: none; }
+@keyframes atlas-rise { from { opacity: 0; transform: translateY(14px); } }
+.atlas-thumb button { display: block; width: 100%; height: 100%; padding: 0; border: 0; cursor: zoom-in; background: none; }
+.atlas-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--ease); }
+.atlas-thumb:hover img { transform: scale(1.06); }
+.atlas-thumb figcaption {
+    position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 5px 8px; border-radius: 8px; pointer-events: none;
+    font-family: system-ui, sans-serif; font-size: .72rem; color: #fff;
+    background: rgba(20,18,17,.35); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ---------- phones & tablets ---------- */
+@media (max-width: 992px) {
+    .atlas { grid-template-columns: 1fr; height: auto; gap: 18px; }
+    .atlas-map { height: auto; aspect-ratio: 870 / 920; max-height: 75vh; margin: 0 auto; width: 100%; }
+    .atlas-panel { overflow: visible; }
+    .atlas-hover { display: none; }          /* no hover on touch screens — tap goes straight to the state */
+}
+@media (max-width: 768px) {
+    .atlas-panel { padding: 16px; }
+    .atlas-thumbs { gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .atlas-pin .pin-pulse { animation: none; opacity: 0; }
+}

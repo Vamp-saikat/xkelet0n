@@ -1,0 +1,19 @@
+{# ADMIN — EDIT ONE TRIP (URL: /admin/trips/<id>/edit). Fields come from admin/_trip_fields.html #}
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import csrf %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Edit <span>Trip</span></h1>
+    <a class="back-link" href="{{ url_for('admin.dashboard') }}">&larr; Back to hub</a>
+</div>
+<div class="page-body" style="max-width: 700px;">
+    <div class="panel">
+        <form method="post">
+            {{ csrf() }}
+            {% include 'admin/_trip_fields.html' %}
+            <button type="submit" class="btn-dark-block">Save changes</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

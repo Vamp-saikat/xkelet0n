@@ -1,0 +1,152 @@
+{#
+  ADMIN — MANAGEMENT HUB  (URL: /admin/)   · only the admin can open this
+  Top: upload-photo form + add-trip form.  Bottom: tables of all photos and trips.
+  - The form fields are in admin/_photo_fields.html and admin/_trip_fields.html
+    (shared with the Edit pages, so change them once there).
+  - Styles: static/css/admin.css
+#}
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import csrf, thumb_url %}
+{% block title %}Admin | {{ site.SITE_NAME }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Management <span>Hub</span></h1>
+    <div class="admin-stats">
+        <span><b>{{ stats.photos }}</b> photos</span>
+        <span><b>{{ stats.trips }}</b> trips</span>
+        <a href="{{ url_for('admin.users') }}"><b>{{ stats.viewers }}</b> viewer accounts &rarr;</a>
+        <a href="{{ url_for('admin.inbox') }}"><b>{{ unread_messages }}</b> new message{{ 's' if unread_messages != 1 }} &rarr;</a>
+    </div>
+</div>
+
+<div class="page-body">
+    {# ✏️ The two visitor counters (worked out in routes_admin.py → dashboard). Admin logins aren't counted. #}
+    <div class="counter-row">
+        <div class="counter-card">
+            <span class="material-icons" aria-hidden="true">person</span>
+            <div>
+                <p class="counter-label">Unique visitors</p>
+                <p class="counter-value" data-count="{{ stats.unique_visitors }}">{{ stats.unique_visitors }}</p>
+                <p class="counter-note">people who have logged in · each counted once</p>
+            </div>
+        </div>
+        <div class="counter-card">
+            <span class="material-icons" aria-hidden="true">visibility</span>
+            <div>
+                <p class="counter-label">Total visits</p>
+                <p class="counter-value" data-count="{{ stats.total_visits }}">{{ stats.total_visits }}</p>
+                <p class="counter-note">every login · 2 visits by one person = 2</p>
+            </div>
+        </div>
+        {# Messages from the Feedback / Contact form → Admin → Inbox #}
+        <a class="counter-card counter-card-link{{ ' has-new' if unread_messages }}" href="{{ url_for('admin.inbox') }}">
+            <span class="material-icons" aria-hidden="true">inbox</span>
+            <div>
+                <p class="counter-label">Feedback &amp; messages</p>
+                <p class="counter-value" data-count="{{ unread_messages }}">{{ unread_messages }}</p>
+                <p class="counter-note">{{ 'new · tap to read' if unread_messages else 'nothing new · open Inbox' }} &rarr;</p>
+            </div>
+        </a>
+        <div class="counter-card counter-card-soft">
+            <span class="material-icons" aria-hidden="true">schedule</span>
+            <div>
+                <p class="counter-label">Last visitor</p>
+                {% if stats.latest_visitor %}
+                <p class="counter-text">{{ stats.latest_visitor.username }}</p>
+                <p class="counter-note">{{ stats.latest_visitor.last_login_at|nice_date }} · {{ stats.puzzle_players }} on the puzzle leaderboard</p>
+                {% else %}
+                <p class="counter-text">No visitors yet</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-5">
+        <div class="col-lg-6">
+            <div class="panel">
+                <h3>Upload Capture</h3>
+                <form action="{{ url_for('admin.upload_photo') }}" method="post" enctype="multipart/form-data">
+                    {{ csrf() }}
+                    <label class="field-label">Image (JPG, PNG, WEBP · max 40 MB)</label>
+                    <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp" class="form-control mb-3" required>
+                    {% include 'admin/_photo_fields.html' %}
+                    <button type="submit" class="btn-dark-block">Publish</button>
+                </form>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="panel">
+                <h3>Schedule Expedition</h3>
+                <form action="{{ url_for('admin.add_trip') }}" method="post">
+                    {{ csrf() }}
+                    {% include 'admin/_trip_fields.html' %}
+                    <button type="submit" class="btn-taupe-block">Add Trip</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-5 mt-1">
+        <div class="col-xl-7">
+            <h6 class="admin-table-title">Captures</h6>
+            <div class="table-responsive">
+            <table class="table admin-table stack-table">
+                <thead><tr><th></th><th>#</th><th>Description</th><th>Category</th><th>Place</th><th>Date</th><th></th></tr></thead>
+                <tbody>
+                {% for photo in photos %}
+                <tr>
+                    <td><img class="admin-thumb" src="{{ thumb_url(photo) }}" alt="" loading="lazy"></td>
+                    <td>{{ photo.id }}</td>
+                    <td>{{ photo.description or '—' }}</td>
+                    <td>{{ photo.category }}</td>
+                    <td>{{ photo.place }}</td>
+                    <td class="text-nowrap">{{ photo.capture_date|nice_date }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('admin.edit_photo', photo_id=photo.id) }}" class="icon-btn" title="Edit"><span class="material-icons">edit</span></a>
+                        <form method="post" action="{{ url_for('admin.delete_photo', photo_id=photo.id) }}" class="d-inline"
+                              data-confirm="Delete photo #{{ photo.id }}? This removes the image file too.">
+                            {{ csrf() }}<button class="icon-btn danger" title="Delete"><span class="material-icons">delete</span></button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-muted">No photos yet.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+        <div class="col-xl-5">
+            <h6 class="admin-table-title">Expeditions</h6>
+            <div class="table-responsive">
+            <table class="table admin-table stack-table">
+                <thead><tr><th>Trip</th><th>Dates</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                {% for trip in trips %}
+                <tr>
+                    <td>{{ trip.title }}</td>
+                    <td class="text-nowrap">{{ trip.start_date|nice_date }}</td>
+                    <td>{{ trip.status }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('admin.edit_trip', trip_id=trip.id) }}" class="icon-btn" title="Edit"><span class="material-icons">edit</span></a>
+                        <form method="post" action="{{ url_for('admin.delete_trip', trip_id=trip.id) }}" class="d-inline"
+                              data-confirm="Delete the trip “{{ trip.title }}”?">
+                            {{ csrf() }}<button class="icon-btn danger" title="Delete"><span class="material-icons">delete</span></button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-muted">No trips yet.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

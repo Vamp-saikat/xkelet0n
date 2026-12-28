@@ -1,0 +1,128 @@
+{#
+  PUZZLE PAGE  (URL: /puzzle)
+  Two screens on one page:
+    1. Setup  — pick a photo (left) and a size (right preview shows how it will be cut)
+    2. Game   — glass bar with moves / time / pieces in place, the board, and the result card
+  Below both: the leaderboard (public/_leaderboard.html)
+  - Size options: the "pz-size" buttons below (data-n = pieces per side)
+  - Game logic: static/js/puzzle.js   ·   Styles: static/css/puzzle.css
+#}
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import thumb_url, full_url, photo_heading %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/puzzle.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Photo <span>Puzzle</span></h1>
+</div>
+
+<div class="page-body">
+{% if photos %}
+<section class="pz" id="puzzle">
+    {# blurred glow of the selected photo behind everything #}
+    <div class="pz-ambient" aria-hidden="true"><img id="pz-ambient-img" src="{{ thumb_url(photos[0]) }}" alt=""></div>
+
+    {# ---------- 1. SETUP ---------- #}
+    <div id="setup" class="pz-setup">
+        <div class="pz-picker">
+            <h2 class="pz-step">Pick a photo</h2>
+            <div class="pz-options" role="radiogroup" aria-label="Puzzle photo">
+                {% for photo in photos %}
+                <button type="button" class="pz-option{{ ' is-selected' if loop.first }}" role="radio"
+                        aria-checked="{{ 'true' if loop.first else 'false' }}"
+                        data-id="{{ photo.id }}" data-src="{{ full_url(photo) }}" data-thumb="{{ thumb_url(photo) }}"
+                        data-title="{{ photo_heading(photo) }}" aria-label="{{ photo_heading(photo) }}">
+                    <img class="fade-img" src="{{ thumb_url(photo) }}" alt="" loading="lazy">
+                    <span class="pz-check material-icons" aria-hidden="true">check</span>
+                </button>
+                {% endfor %}
+            </div>
+        </div>
+
+        <aside class="pz-preview glass">
+            <div class="pz-preview-frame" id="pz-preview-frame" style="--n: 3">
+                <img id="pz-preview-img" src="{{ thumb_url(photos[0]) }}" alt="">
+                <span class="pz-grid-lines" aria-hidden="true"></span>
+            </div>
+            <p class="pz-preview-title" id="pz-preview-title">{{ photo_heading(photos[0]) }}</p>
+
+            <h2 class="pz-step">Pick a size</h2>
+            {# ✏️ Sizes: data-n = pieces per side (3 → 3×3 = 9 pieces) #}
+            <div class="pz-sizes" role="radiogroup" aria-label="Puzzle size">
+                <button type="button" class="pz-size is-selected" data-n="3" role="radio" aria-checked="true">
+                    <span class="pz-size-name">Easy</span><span class="pz-size-count">9 pieces</span></button>
+                <button type="button" class="pz-size" data-n="5" role="radio" aria-checked="false">
+                    <span class="pz-size-name">Medium</span><span class="pz-size-count">25 pieces</span></button>
+                <button type="button" class="pz-size" data-n="8" role="radio" aria-checked="false">
+                    <span class="pz-size-name">Hard</span><span class="pz-size-count">64 pieces</span></button>
+            </div>
+            <p class="pz-best" id="pz-best" hidden></p>
+
+            <button type="button" class="pz-cta" id="pz-start">
+                <span class="material-icons">extension</span>Start puzzle
+            </button>
+        </aside>
+    </div>
+
+    {# ---------- 2. GAME ---------- #}
+    <div id="game" class="pz-game" hidden>
+        <div class="pz-hud glass">
+            <div class="pz-stat"><span class="pz-stat-label">Moves</span><span class="pz-stat-value" id="pz-moves">0</span></div>
+            <div class="pz-stat"><span class="pz-stat-label">Time</span><span class="pz-stat-value" id="pz-time">00:00</span></div>
+            <div class="pz-stat pz-stat-progress">
+                <span class="pz-stat-label">In place <b id="pz-placed">0</b>/<b id="pz-total">9</b></span>
+                <span class="pz-bar"><span id="pz-bar-fill"></span></span>
+            </div>
+            <div class="pz-tools">
+                <button type="button" class="pz-tool" id="pz-peek" title="Hold to see the finished photo">
+                    <span class="material-icons">visibility</span><span class="pz-tool-label">Peek</span></button>
+                <button type="button" class="pz-tool" id="pz-reshuffle" title="Shuffle again">
+                    <span class="material-icons">shuffle</span><span class="pz-tool-label">Shuffle</span></button>
+                <button type="button" class="pz-tool" id="pz-quit" title="Choose another photo">
+                    <span class="material-icons">grid_view</span><span class="pz-tool-label">New</span></button>
+            </div>
+        </div>
+
+        <p class="pz-unranked" id="pz-unranked" hidden>Offline: this game won’t count on the leaderboard.</p>
+
+        <div class="pz-stage">
+            <div class="pz-board" id="pz-board" aria-label="Puzzle board"></div>
+            <div class="pz-intro" id="pz-intro">
+                <button type="button" class="pz-cta" id="pz-go"><span class="material-icons">shuffle</span>Shuffle &amp; play</button>
+                <p>Drag a piece onto another to swap them, or tap two pieces.</p>
+            </div>
+        </div>
+
+        {# result card #}
+        <div class="pz-win glass" id="pz-win" hidden role="dialog" aria-label="Puzzle solved">
+            <div class="pz-stars" id="pz-stars" aria-hidden="true"></div>
+            <h2>Solved!</h2>
+            <p class="pz-win-stats" id="pz-win-stats"></p>
+            <p class="pz-win-score" id="pz-win-score" hidden></p>
+            <p class="pz-win-note" id="pz-win-note"></p>
+            <div class="pz-win-actions">
+                <button type="button" class="pz-cta" id="pz-again"><span class="material-icons">replay</span>Play again</button>
+                <button type="button" class="pz-ghost" id="pz-new"><span class="material-icons">grid_view</span>New puzzle</button>
+            </div>
+        </div>
+    </div>
+
+    <canvas class="pz-confetti" id="pz-confetti" aria-hidden="true"></canvas>
+</section>
+
+<section class="lb glass" id="leaderboard" aria-live="polite"
+         data-start="{{ url_for('public.puzzle_start') }}" data-finish="{{ url_for('public.puzzle_finish') }}">
+    {% include 'public/_leaderboard.html' %}
+</section>
+{% else %}
+    <p class="empty-note">No photos yet — upload some first.</p>
+{% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/puzzle.js') }}"></script>
+{% endblock %}

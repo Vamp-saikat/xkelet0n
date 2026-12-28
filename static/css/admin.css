@@ -1,0 +1,88 @@
+/* Admin pages */
+.admin-stats { display: flex; gap: 25px; flex-wrap: wrap; font-size: .8rem; letter-spacing: 1px; color: var(--muted); }
+.admin-stats b { color: var(--ink); font-size: 1rem; }
+.admin-stats a { color: var(--muted); text-decoration: none; }
+.admin-stats a:hover { color: var(--accent); }
+.admin-table-title { text-transform: uppercase; letter-spacing: 2px; font-size: .8rem; }
+.admin-table { background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.05); font-size: .85rem; vertical-align: middle; }
+.admin-table th { font-size: .65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); font-weight: normal; }
+.admin-thumb { width: 64px; height: 44px; object-fit: cover; border-radius: 2px; }
+.icon-btn { background: none; border: 0; padding: 2px 4px; color: var(--ink); cursor: pointer; text-decoration: none; }
+.icon-btn .material-icons { font-size: 20px; }
+.icon-btn.danger .material-icons { color: #c0392b; }
+.icon-btn.small-text { font-size: .75rem; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.edit-preview { width: 100%; max-height: 260px; object-fit: cover; margin-bottom: 20px; border-radius: 2px; }
+.badge-role { font-size: .65rem; letter-spacing: 1px; padding: 4px 8px; background: var(--line); }
+.badge-role.admin { background: var(--ink); color: #fff; }
+.badge-role.blocked { background: #f5d5d0; color: #8a2a1f; }
+.badge-role.google { background: #e8f0fe; color: #1a56c4; }
+
+/* visitor counters at the top of the hub */
+.counter-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-bottom: 36px; }
+.counter-card {
+    display: flex; gap: 16px; align-items: flex-start; padding: 22px 24px; border-radius: var(--radius-card);
+    background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.06); border: 1px solid var(--line);
+}
+.counter-card > .material-icons { font-size: 26px; padding: 10px; border-radius: 12px; background: var(--bg); color: var(--accent-dark); }
+.counter-card-soft { background: transparent; box-shadow: none; }
+.counter-label { margin: 0; font-size: .65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--accent-dark); }
+.counter-value { margin: 2px 0 0; font-size: 2.6rem; line-height: 1.1; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.counter-text { margin: 6px 0 2px; font-size: 1.15rem; color: var(--ink); }
+.counter-note { margin: 4px 0 0; font-size: .75rem; color: var(--muted); }
+@media (max-width: 1200px) { .counter-row { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { .counter-row { grid-template-columns: 1fr; } .counter-value { font-size: 2.2rem; } }
+
+/* inbox (admin/inbox.html) */
+.inbox-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.inbox-head form { margin: 0; }
+.inbox-list { display: grid; gap: 12px; }
+.inbox-msg { background: #fff; border-left: 3px solid var(--line); padding: 16px 20px; box-shadow: 0 2px 6px rgba(0,0,0,.05); font-family: system-ui, sans-serif; }
+.inbox-msg.is-unread { border-left-color: var(--accent-dark); }
+.inbox-msg.is-unread .inbox-text { font-weight: 600; }
+.inbox-msg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: .85rem; }
+.inbox-email { color: var(--muted); }
+.inbox-when { margin-left: auto; color: var(--muted); font-size: .75rem; }
+.inbox-text { margin: 10px 0 8px; white-space: pre-wrap; font-size: .92rem; color: var(--ink); }
+.inbox-msg-foot { display: flex; align-items: center; gap: 8px; }
+.inbox-msg-foot form { margin: 0; }
+.inbox-msg-foot .icon-btn.small-text { display: inline-flex; align-items: center; gap: 4px; }
+.inbox-msg-foot .material-icons { font-size: 16px; }
+.inbox-comment { max-width: 420px; white-space: pre-wrap; }
+.badge-role.kind-feedback { background: #e9f2ea; color: #2b5c3c; }
+.badge-role.kind-question { background: #e8f0fe; color: #1a56c4; }
+.badge-role.kind-work-together { background: #fbf1d9; color: #7a5a06; }
+
+
+/* ---------- phones: admin tables become a list of cards (labels added by main.js) ---------- */
+@media (max-width: 600px) {
+    .table-responsive:has(.stack-table) { overflow: visible; }
+    .stack-table, .stack-table tbody, .stack-table tr, .stack-table td { display: block; width: 100%; }
+    .stack-table { background: transparent; box-shadow: none; }
+    .stack-table thead { display: none; }
+    .stack-table tr { position: relative; margin-bottom: 12px; padding: 12px 14px; border-radius: 12px;
+        background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+    .stack-table td { display: flex; justify-content: space-between; align-items: baseline; gap: 14px;
+        padding: 4px 0; border: 0; text-align: right; overflow-wrap: anywhere; white-space: normal !important; }
+    .stack-table td::before { content: attr(data-label); flex: none; text-align: left;
+        font-size: .6rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent-dark); }
+    .stack-table td[data-label=""]::before { display: none; }
+    /* the photo thumbnail becomes a banner at the top of the card */
+    .stack-table td:has(> .admin-thumb) { padding: 0 0 8px; }
+    .stack-table .admin-thumb { width: 100%; height: 130px; border-radius: 8px; }
+    /* the buttons (last cell) sit at the bottom right */
+    .stack-table td:last-child { justify-content: flex-end; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+    .stack-table td:last-child:empty, .stack-table td:last-child:not(:has(*)) { display: none; }
+    .stack-table .icon-btn { min-width: 40px; min-height: 40px; }
+    .stack-table td.text-muted { justify-content: center; border: 0; }
+    .inbox-comment { max-width: none; }
+    .inbox-msg { padding: 14px 16px; }
+    .inbox-when { margin-left: 0; width: 100%; }
+    .inbox-msg-foot { flex-wrap: wrap; }
+}
+
+/* the Messages card on the hub is a link to the Inbox */
+a.counter-card-link { text-decoration: none; color: inherit; transition: transform .25s var(--ease), box-shadow .25s; }
+a.counter-card-link:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(0,0,0,.1); color: inherit; }
+.counter-card-link.has-new { border-color: #e9b3aa; }
+.counter-card-link.has-new > .material-icons { background: #fbe4e0; color: #c0392b; }
+.counter-card-link.has-new .counter-value { color: #c0392b; }

@@ -1,0 +1,34 @@
+{# Category / state / city / date / description fields, shared by "upload" and "edit".
+   Pass `photo` to pre-fill (edit), or leave it undefined (upload). #}
+{# Category choices come from CATEGORIES in site_settings.py #}
+<label class="field-label">Category</label>
+<select name="category" class="form-select mb-3" required>
+    {% if not photo %}<option value="" disabled selected>Choose…</option>{% endif %}
+    {% for c in site.CATEGORIES %}
+    <option value="{{ c }}" {% if photo and photo.category == c %}selected{% endif %}>{{ c }}</option>
+    {% endfor %}
+</select>
+
+{# State list comes from STATES in site_settings.py; city is free text #}
+<div class="row">
+    <div class="col-sm-6">
+        <label class="field-label">State / UT</label>
+        <select name="state" class="form-select mb-3" required>
+            <option value="" disabled {% if not (photo and photo.state) %}selected{% endif %}>Choose…</option>
+            {% for s in site.STATES %}
+            <option value="{{ s }}" {% if photo and photo.state == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-sm-6">
+        <label class="field-label">Place / city (optional)</label>
+        <input name="city" class="form-control mb-3" value="{{ photo.city if photo and photo.city else '' }}" placeholder="e.g. Brahmatal">
+    </div>
+</div>
+
+<label class="field-label">Capture date {% if not photo %}(leave empty to read it from the photo){% endif %}</label>
+<input type="date" name="capture_date" class="form-control mb-3"
+       value="{{ photo.capture_date.isoformat() if photo and photo.capture_date else '' }}">
+
+<label class="field-label">Description</label>
+<textarea name="description" class="form-control mb-4" rows="3" placeholder="e.g. Milky Way from Bekaltal">{{ photo.description if photo else '' }}</textarea>
