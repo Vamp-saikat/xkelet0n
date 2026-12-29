@@ -363,6 +363,12 @@ document.addEventListener('DOMContentLoaded', () => {
             .then(({ status, data }) => {
                 if (status === 401) { out.textContent = 'You were logged out, so this game wasn’t scored.'; return; }
                 if (!data.ok) { out.textContent = 'This game couldn’t be scored.'; return; }
+                if (data.guest) {           // not logged in: show the score and how to keep it
+                    out.innerHTML = `<b>${data.score}</b> points · <span class="pz-guest-note">Not saved yet: ` +
+                        `<a href="${data.login_url}">log in</a> or <a href="${data.register_url}">create a free account</a> ` +
+                        `in the next ${data.minutes} minutes to put it on the leaderboard.</span>`;
+                    return;
+                }
                 const rank = data.rank ? ` · Rank #${data.rank}` : '';
                 const note = data.first_game ? ' · You’re on the leaderboard!'
                     : data.new_best ? ' · New best score!' : ` · Your best: ${data.best}`;

@@ -1,0 +1,101 @@
+{#
+  TERMS OF USE  (URL: /terms)   · always readable, even when login is required
+  ✏️ The name, dates and city come from site_settings.py (COPYRIGHT_HOLDER, LEGAL_EFFECTIVE_DATE,
+     LEGAL_JURISDICTION, SITE_URL). Edit the wording below as you like.
+  Look: .legal-doc in static/css/main.css
+#}
+{% extends 'base.html' %}
+{% block title %}Terms of Use | {{ site.SITE_NAME }}{% endblock %}
+{% set owner = site.COPYRIGHT_HOLDER %}
+{% block content %}
+<div class="page-header">
+    <h1>terms of <span>use</span></h1>
+    <p class="eyebrow">Effective {{ site.LEGAL_EFFECTIVE_DATE }}</p>
+</div>
+<div class="page-body">
+<article class="legal-doc">
+    <p class="legal-lead">Welcome to {{ site.SITE_NAME }} ({{ site.SITE_URL|replace('https://', '') }}), the photography portfolio of
+        <b>{{ owner }}</b>. By using this website you agree to these terms. If you don't agree, please don't use the site.</p>
+
+    <nav class="legal-toc" aria-label="On this page">
+        <a href="#copyright">1. Copyright</a><a href="#allowed">2. What you may do</a><a href="#not-allowed">3. What you may not do</a>
+        <a href="#licences">4. Buying a licence</a><a href="#accounts">5. Accounts</a><a href="#your-content">6. Comments &amp; messages</a>
+        <a href="#gear">7. Affiliate links</a><a href="#games">8. Puzzle &amp; leaderboard</a><a href="#disclaimer">9. Disclaimer</a>
+        <a href="#changes">10. Changes &amp; law</a><a href="#contact">11. Contact</a>
+    </nav>
+
+    <h2 id="copyright">1. Copyright</h2>
+    <p>All photographs, text and design on this website are <b>{{ site.COPYRIGHT_TEXT }}</b>, unless clearly stated otherwise.
+        The photographs are protected by the Copyright Act, 1957 (India) and by international copyright treaties.
+        Viewing a photo here does not give you any right to use it.</p>
+    <p>Every photo file on this site carries {{ owner }}'s copyright notice inside it. Removing or changing that notice,
+        or any watermark, is not allowed.</p>
+
+    <h2 id="allowed">2. What you may do</h2>
+    <ul>
+        <li>Browse the site and enjoy the photos on your own screen.</li>
+        <li>Share a <b>link</b> to a photo or page (for example with the Share button) on social media, chat apps or websites.</li>
+        <li>Like and comment on photos, play the puzzle and send feedback, following these terms.</li>
+    </ul>
+
+    <h2 id="not-allowed">3. What you may not do</h2>
+    <p>Without written permission from {{ owner }} (a licence, see section 4), you may not:</p>
+    <ul>
+        <li>download, screenshot, copy, print or save the photos to use them anywhere else;</li>
+        <li>re-post or re-upload the photos, even with credit, on social media, websites, apps or in print;</li>
+        <li>use the photos in advertising, on products or merchandise, or for any commercial purpose;</li>
+        <li>edit, crop, filter or create new works from the photos, or remove the copyright information;</li>
+        <li>use the photos or this site's content to train, test or prompt artificial intelligence or machine-learning systems,
+            or collect them with automated tools such as scrapers or bots;</li>
+        <li>present the photos as your own work, or sell or sub-license them.</li>
+    </ul>
+
+    <h2 id="licences">4. Buying a licence</h2>
+    <p>You can ask to license a photo from the Shop page. Sending a request does not create a contract and costs nothing.
+        The price, the permitted use and the file size are agreed by message (for example on WhatsApp). Once the agreed amount is paid,
+        you receive the digital file and a written licence.</p>
+    <ul>
+        <li>A licence covers only the photo, use and period written in it. Copyright always stays with {{ owner }}.</li>
+        <li>Licences are personal to the buyer and can't be transferred or resold unless the licence says so.</li>
+        <li>Unless the licence says otherwise, a credit line “Photo: {{ owner }}” is required wherever the photo is shown publicly.</li>
+        <li>No physical prints are sent. Digital files are delivered by download link.</li>
+        <li>Because the product is a digital file, payments are not refundable once the file has been sent, except where the law requires it.</li>
+        <li>{{ owner }} may decline any request without giving a reason.</li>
+    </ul>
+
+    <h2 id="accounts">5. Accounts</h2>
+    <p>You can browse without an account. An account (or signing in with Google) is needed to like, comment and save puzzle scores.
+        Keep your password private; you are responsible for what happens under your account. We may suspend or delete accounts that
+        break these terms, post spam or abuse, or try to harm the site.</p>
+
+    <h2 id="your-content">6. Comments &amp; messages</h2>
+    <p>You own what you write. By posting a comment you allow {{ site.SITE_NAME }} to show it on this website next to your username.
+        Please be kind: no hate, harassment, spam, illegal content or personal information about other people.
+        We may remove any comment. You can delete your own comments at any time.</p>
+
+    <h2 id="gear">7. Affiliate links</h2>
+    <p>The “My gear” section contains Amazon affiliate links. {{ site.AFFILIATE_DISCLOSURE }}
+        Purchases are made on Amazon under Amazon's own terms; we are not responsible for products, prices, delivery or returns.</p>
+
+    <h2 id="games">8. Puzzle &amp; leaderboard</h2>
+    <p>The puzzle is for fun. Scores are checked on our server; we may remove scores that were made by cheating or automated tools.
+        There are no prizes.</p>
+
+    <h2 id="disclaimer">9. Disclaimer</h2>
+    <p>The site is provided “as is”. We try to keep it working and accurate, but we don't promise it will always be available or
+        error-free. Trip plans, place names and photo details are for information only; check conditions yourself before travelling.
+        To the extent the law allows, {{ owner }} is not liable for any indirect loss arising from using this website.</p>
+
+    <h2 id="changes">10. Changes &amp; governing law</h2>
+    <p>We may update these terms. The date at the top shows the latest version; using the site after a change means you accept it.
+        These terms are governed by the laws of India, and the courts at {{ site.LEGAL_JURISDICTION }} have jurisdiction.</p>
+
+    <h2 id="contact">11. Contact</h2>
+    <p>For permissions, licences or any question about these terms, use the <b>Contact</b> button at the top of any page
+        or message <a href="{{ site.SOCIAL_LINKS.instagram }}" target="_blank" rel="noopener">@{{ owner }} on Instagram</a>.
+        To report someone using these photos without permission, please send a link to where you saw it.</p>
+
+    <p class="legal-foot">{{ site.COPYRIGHT_TEXT }} · See also the <a href="{{ url_for('public.privacy') }}">Privacy Policy</a>.</p>
+</article>
+</div>
+{% endblock %}

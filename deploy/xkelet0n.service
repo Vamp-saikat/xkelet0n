@@ -16,7 +16,7 @@ Group=www-data
 WorkingDirectory=__APP_DIR__
 Environment="BEHIND_PROXY=1"
 Environment="SECURE_COOKIES=1"
-Environment="REQUIRE_LOGIN=1"
+Environment="REQUIRE_LOGIN=0"
 Environment="ALLOW_REGISTRATION=1"
 # ✏️ --workers 2 suits the $4 server (512 MB). On a 1 GB+ server you can use 3.
 # --timeout 120 gives big photo uploads time to be resized.

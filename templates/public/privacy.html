@@ -1,0 +1,96 @@
+{#
+  PRIVACY POLICY  (URL: /privacy)   · always readable, even when login is required
+  Describes what the site really stores (see models.py) and the cookies it sets.
+  ✏️ Names/dates from site_settings.py. Update this page if you add new features that collect data.
+#}
+{% extends 'base.html' %}
+{% block title %}Privacy Policy | {{ site.SITE_NAME }}{% endblock %}
+{% set owner = site.COPYRIGHT_HOLDER %}
+{% block content %}
+<div class="page-header">
+    <h1>privacy <span>policy</span></h1>
+    <p class="eyebrow">Effective {{ site.LEGAL_EFFECTIVE_DATE }}</p>
+</div>
+<div class="page-body">
+<article class="legal-doc">
+    <p class="legal-lead">{{ site.SITE_NAME }} is a personal photography website run by <b>{{ owner }}</b>. We collect as little as possible,
+        we never sell your data, and there are no advertising trackers on this site. This page explains what is stored and why.</p>
+
+    <nav class="legal-toc" aria-label="On this page">
+        <a href="#collect">1. What we collect</a><a href="#cookies">2. Cookies</a><a href="#why">3. Why</a>
+        <a href="#share">4. Who sees it</a><a href="#keep">5. How long</a><a href="#rights">6. Your choices</a>
+        <a href="#safety">7. Security</a><a href="#children">8. Children</a><a href="#changes">9. Changes &amp; contact</a>
+    </nav>
+
+    <h2 id="collect">1. What we collect</h2>
+    <table class="legal-table">
+        <thead><tr><th>When you…</th><th>We store</th></tr></thead>
+        <tbody>
+            <tr><td>Just visit</td><td>A random visitor number in a cookie, the pages you open, roughly how long you stay, whether you use a phone or a computer,
+                and the website that sent you here (for example Instagram). <b>We do not store your IP address</b>, and the number isn't linked to your name unless you log in.</td></tr>
+            <tr><td>Create an account</td><td>Username, email address and your password (stored only as a secure scrambled “hash”, never readable), plus when you last logged in.</td></tr>
+            <tr><td>Sign in with Google</td><td>Your name, email address and Google account ID, shared by Google with your permission. We never see your Google password.</td></tr>
+            <tr><td>Like, comment, play the puzzle</td><td>Your likes, comments (shown publicly with your username) and your best puzzle score (shown on the leaderboard).</td></tr>
+            <tr><td>Send feedback</td><td>Your message, its type, and your name and email so we can reply.</td></tr>
+            <tr><td>Ask to buy a photo</td><td>The photo, the licence you want, your offer, your WhatsApp/phone number, where you'll use it and any note.
+                Payment happens outside this website (UPI); we don't collect card or bank details here.</td></tr>
+            <tr><td>Forget your password</td><td>Your reset request, so the site owner can send you a reset link.</td></tr>
+        </tbody>
+    </table>
+    <p>Photos uploaded to this site have their hidden location (GPS) data removed.</p>
+
+    <h2 id="cookies">2. Cookies and storage</h2>
+    <table class="legal-table">
+        <thead><tr><th>Name</th><th>What it does</th><th>How long</th></tr></thead>
+        <tbody>
+            <tr><td><code>session</code></td><td>Keeps you logged in while you browse and protects forms against forgery.</td><td>Until you close the browser</td></tr>
+            <tr><td><code>remember_token</code></td><td>Only if you tick “Keep me logged in”.</td><td>30 days</td></tr>
+            <tr><td><code>xk_vid</code></td><td>The random visitor number used to count visits and time on site.</td><td>1 year</td></tr>
+            <tr><td>Browser storage</td><td>Remembers that you've seen the welcome tour and the feedback bubble, and your puzzle best times.</td><td>Until you clear it</td></tr>
+        </tbody>
+    </table>
+    <p>When you click a “View on Amazon” link, you leave this site and Amazon's own privacy notice and cookies apply.
+        Google's privacy policy applies when you use “Sign in with Google”, and WhatsApp's when we chat there.</p>
+
+    <h2 id="why">3. Why we use it</h2>
+    <ul>
+        <li>To run your account, show your likes, comments and scores, and keep the site secure (for example limiting spam and wrong-password attempts).</li>
+        <li>To reply to your messages and licence requests.</li>
+        <li>To understand, in total, how many people visit and which photos they enjoy, so the site can get better.</li>
+    </ul>
+    <p>We use your information only for these purposes, with your consent when you choose to create an account or send us something.</p>
+
+    <h2 id="share">4. Who can see it</h2>
+    <p>Only the site owner can see account details, messages, requests and visitor statistics. Other visitors can see your username next to your
+        comments and on the puzzle leaderboard. We don't sell, rent or trade your information. It is stored on our web server
+        (hosted with DigitalOcean in India) and may be disclosed only if the law requires it.
+        When you send a message or a licence request, the owner may receive a short notification of it on their phone
+        (through Telegram) so they can reply quickly.</p>
+
+    <h2 id="keep">5. How long we keep it</h2>
+    <p>Account data is kept while your account exists. Messages and licence requests are kept as long as needed to reply and keep records
+        of licences. Visitor statistics are kept in anonymous form. Automatic backups are deleted after 14 days.</p>
+
+    <h2 id="rights">6. Your choices and rights</h2>
+    <ul>
+        <li>You can browse without an account, delete your own comments, and block cookies in your browser (some features may then stop working).</li>
+        <li>You can ask us to show, correct or delete the information we hold about you, or to delete your account, using the Contact button.
+            We'll respond within 30 days.</li>
+        <li>You can withdraw consent at any time; this doesn't affect anything done before.</li>
+    </ul>
+
+    <h2 id="safety">7. Security</h2>
+    <p>The site uses HTTPS encryption, stores passwords only as hashes, locks accounts after repeated wrong passwords, and logs the admin out after
+        inactivity. No website is perfectly secure, but we work to protect your information.</p>
+
+    <h2 id="children">8. Children</h2>
+    <p>This site is meant for a general audience. If you are under 18, please create an account only with a parent's or guardian's permission.</p>
+
+    <h2 id="changes">9. Changes and contact</h2>
+    <p>If this policy changes, the new date will appear at the top. For any privacy question or request, use the <b>Contact</b> button at the top of any page
+        or message <a href="{{ site.SOCIAL_LINKS.instagram }}" target="_blank" rel="noopener">@{{ owner }} on Instagram</a>.</p>
+
+    <p class="legal-foot">{{ site.COPYRIGHT_TEXT }} · See also the <a href="{{ url_for('public.terms') }}">Terms of Use</a>.</p>
+</article>
+</div>
+{% endblock %}

@@ -2,7 +2,7 @@
    Puzzle page
    ✏️ Colours come from main.css. Board gap / roundness are in .pz-board.
    ========================================================= */
-.pz { position: relative; isolation: isolate; }
+.pz { position: relative; isolation: isolate; overflow-x: clip; }   /* the glow behind may not widen the page */
 
 /* blurred glow of the chosen photo behind the whole puzzle */
 .pz-ambient { position: absolute; inset: -60px -6% -40px; z-index: -1; pointer-events: none; overflow: hidden;
@@ -241,3 +241,5 @@
     .pz-hud { margin-right: 190px; gap: 16px; }   /* leave room for the top-right bar */
     .pz-tool-label { display: none; }
 }
+.pz-guest-note { display: block; margin-top: 6px; font-size: .86rem; font-weight: 500; line-height: 1.45; }
+.pz-guest-note a { color: inherit; font-weight: 700; text-underline-offset: 3px; }

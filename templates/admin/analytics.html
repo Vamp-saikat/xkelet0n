@@ -1,0 +1,125 @@
+{#
+  ADMIN — ANALYTICS  (URL: /admin/analytics?days=30)   · only the admin
+  Numbers come from analytics.py (which reads what tracking.py records). Dates are India time.
+  Charts are drawn by static/js/analytics.js with Chart.js (static/vendor/chart.umd.min.js).
+  ✏️ Range buttons: analytics.RANGES.  Chart colours: the --series-* lines in static/css/analytics.css.
+#}
+{% extends 'base.html' %}
+{% block title %}Analytics | {{ site.SITE_NAME }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/analytics.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Site <span>Analytics</span></h1>
+    <div class="admin-stats">
+        <a href="{{ url_for('admin.dashboard') }}">&larr; Management hub</a>
+        <span>All time: <b>{{ summary.unique }}</b> visitors · <b>{{ summary.visits }}</b> visits · <b>{{ nice_duration(summary.total_seconds) }}</b> on site</span>
+    </div>
+</div>
+
+<div class="page-body viz-root">
+    <div class="an-filters" role="group" aria-label="Date range">
+        {% for d in ranges %}
+        <a class="an-range{{ ' is-active' if d == r.days }}" href="{{ url_for('admin.analytics_page', days=d) }}"
+           {% if d == r.days %}aria-current="true"{% endif %}>Last {{ d }} days</a>
+        {% endfor %}
+        <span class="an-note">India time · you and robots are not counted</span>
+    </div>
+
+    <div class="an-tiles">
+        <div class="an-tile"><p class="an-tile-label">Visitors</p><p class="an-tile-value">{{ r.totals.visitors }}</p>
+            <p class="an-tile-note">{{ r.kinds[0][1] }} members · {{ r.kinds[1][1] }} guests</p></div>
+        <div class="an-tile"><p class="an-tile-label">Visits</p><p class="an-tile-value">{{ r.totals.visits }}</p>
+            <p class="an-tile-note">a return after 30 min = new visit</p></div>
+        <div class="an-tile"><p class="an-tile-label">New visitors</p><p class="an-tile-value">+{{ r.totals.growth }}</p>
+            <p class="an-tile-note">first time ever on the site</p></div>
+        <div class="an-tile"><p class="an-tile-label">Total time on site</p><p class="an-tile-value">{{ r.totals.time }}</p>
+            <p class="an-tile-note">only while a page is open and in use</p></div>
+        <div class="an-tile"><p class="an-tile-label">Avg time per visitor</p><p class="an-tile-value">{{ r.totals.avg_time }}</p>
+            <p class="an-tile-note">total time ÷ visitors</p></div>
+    </div>
+
+    {% if not r.totals.visits %}
+    <p class="an-empty"><span class="material-icons" aria-hidden="true">insights</span>
+        No visits in this range yet. Numbers start appearing as soon as people open the site.</p>
+    {% endif %}
+
+    <div class="an-grid">
+        <figure class="an-card an-wide">
+            <figcaption><h2>Visitors per day</h2><p>different people each day</p></figcaption>
+            <div class="an-canvas"><canvas id="chVisitors" aria-label="Visitors per day" role="img"></canvas></div>
+        </figure>
+        <figure class="an-card">
+            <figcaption><h2>New vs returning</h2><p>visitors each day</p></figcaption>
+            <div class="an-canvas"><canvas id="chNew" aria-label="New and returning visitors per day" role="img"></canvas></div>
+        </figure>
+        <figure class="an-card">
+            <figcaption><h2>Growth</h2><p>everyone who has ever visited, adding up</p></figcaption>
+            <div class="an-canvas"><canvas id="chGrowth" aria-label="Total visitors over time" role="img"></canvas></div>
+        </figure>
+        <figure class="an-card">
+            <figcaption><h2>Time on site</h2><p>minutes per day, everyone together</p></figcaption>
+            <div class="an-canvas"><canvas id="chMinutes" aria-label="Minutes on site per day" role="img"></canvas></div>
+        </figure>
+        <figure class="an-card">
+            <figcaption><h2>Avg time per visitor</h2><p>minutes per person, each day</p></figcaption>
+            <div class="an-canvas"><canvas id="chAvg" aria-label="Average minutes per visitor per day" role="img"></canvas></div>
+        </figure>
+    </div>
+
+    <div class="an-grid an-grid-3">
+        {% macro bars(title, note, items) %}
+        <section class="an-card">
+            <h2>{{ title }}</h2><p class="an-sub">{{ note }}</p>
+            {% set top = (items|map(attribute=1)|max) if items else 0 %}
+            {% for name, n in items %}
+            <div class="an-bar">
+                <span class="an-bar-name">{{ name }}</span>
+                <span class="an-bar-track"><span class="an-bar-fill" style="width: {{ (n / top * 100) if top else 0 }}%"></span></span>
+                <span class="an-bar-n">{{ n }}</span>
+            </div>
+            {% else %}<p class="an-sub">Nothing yet.</p>{% endfor %}
+        </section>
+        {% endmacro %}
+        {{ bars('Members vs guests', 'visitors in this range', r.kinds) }}
+        {{ bars('Devices', 'visitors in this range', r.devices) }}
+        {{ bars('Where they came from', 'visits in this range', r.sources) }}
+    </div>
+
+    <section class="an-card">
+        <h2>Most viewed photos</h2><p class="an-sub">times opened full screen · all time</p>
+        {% if r.photos %}
+        <div class="table-responsive"><table class="table an-table">
+            <thead><tr><th>Photo</th><th class="num">Views</th><th class="num">Likes</th><th class="num">Comments</th></tr></thead>
+            <tbody>{% for p in r.photos %}
+                <tr><td><a href="{{ url_for('public.photo_page', photo_id=p.id) }}">{{ p.title }}</a></td>
+                    <td class="num">{{ p.views }}</td><td class="num">{{ p.likes }}</td><td class="num">{{ p.comments }}</td></tr>
+            {% endfor %}</tbody>
+        </table></div>
+        {% else %}<p class="an-sub">No photo has been opened yet.</p>{% endif %}
+    </section>
+
+    <details class="an-card an-details">
+        <summary>Show the numbers as a table</summary>
+        <div class="table-responsive"><table class="table an-table">
+            <thead><tr><th>Day</th><th class="num">Visitors</th><th class="num">New</th><th class="num">Returning</th>
+                <th class="num">Visits</th><th class="num">Minutes</th><th class="num">Avg min / visitor</th><th class="num">Total visitors</th></tr></thead>
+            <tbody>{% for i in range(r.labels|length)|reverse %}
+                <tr><td>{{ r.labels[i] }}</td><td class="num">{{ r.visitors[i] }}</td><td class="num">{{ r.new[i] }}</td>
+                    <td class="num">{{ r.returning[i] }}</td><td class="num">{{ r.visits[i] }}</td><td class="num">{{ r.minutes[i] }}</td>
+                    <td class="num">{{ r.avg_minutes[i] }}</td><td class="num">{{ r.growth[i] }}</td></tr>
+            {% endfor %}</tbody>
+        </table></div>
+    </details>
+</div>
+<script type="application/json" id="analyticsData">{{ r|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/analytics.js') }}"></script>
+{% endblock %}

@@ -1,4 +1,4 @@
-"""Pages every logged-in visitor can see."""
+"""Public pages (open to everyone unless REQUIRE_LOGIN=1)."""
 import json
 import random
 import secrets
@@ -6,7 +6,8 @@ import time
 from collections import Counter, defaultdict
 from datetime import date
 
-from flask import Blueprint, abort, jsonify, render_template, request, url_for
+from markupsafe import escape
+from flask import Blueprint, abort, jsonify, render_template, request, session, url_for
 from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 
@@ -95,6 +96,55 @@ def trips():
     completed = sorted((t for t in all_trips if t.status == "Completed"),
                        key=lambda t: t.start_date or far_past, reverse=True)
     return render_template("public/trips.html", upcoming=upcoming, completed=completed)
+
+
+@public.route("/photo/<int:photo_id>")
+def photo_page(photo_id):
+    """A page for ONE photo, with its own link to share (WhatsApp/Instagram show the photo as a preview)."""
+    photo = db.get_or_404(Photo, photo_id)
+    more = (Photo.query.filter(Photo.category == photo.category, Photo.id != photo.id)
+            .order_by(Photo.created_at.desc(), Photo.id.desc()).limit(6).all())
+    return render_template("public/photo.html", photo=photo, more=more)
+
+
+@public.route("/robots.txt")
+def robots():
+    """Tells search engines what they may look at. Admin and account pages are kept out."""
+    lines = ["User-agent: *", "Disallow: /admin", "Disallow: /login", "Disallow: /register", "Disallow: /forgot",
+             "Disallow: /reset", "Disallow: /t/", "Disallow: /gear/", ""]
+    # ✏️ AI training robots: asked not to collect the photos (Terms § 3)
+    for bot in ("GPTBot", "CCBot", "Google-Extended", "ClaudeBot", "anthropic-ai", "PerplexityBot", "Bytespider"):
+        lines += [f"User-agent: {bot}", "Disallow: /", ""]
+    lines.append(f"Sitemap: {url_for('public.sitemap', _external=True)}")
+    return "\n".join(lines) + "\n", 200, {"Content-Type": "text/plain; charset=utf-8"}
+
+
+@public.route("/sitemap.xml")
+def sitemap():
+    """List of public pages for Google. Each photo page is included."""
+    pages = [url_for(e, _external=True) for e in ("public.home", "public.categories", "public.locations",
+                                                 "public.trips", "public.puzzle", "public.about",
+                                                 "shop.shop_page", "public.terms", "public.privacy")]
+    pages += [url_for("public.category_detail", name=c, _external=True) for c in site_settings.CATEGORIES]
+    pages += [url_for("public.photo_page", photo_id=pid, _external=True)
+              for (pid,) in db.session.query(Photo.id).order_by(Photo.id).all()]
+    body = ['<?xml version="1.0" encoding="UTF-8"?>',
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    body += [f"<url><loc>{escape(u)}</loc></url>" for u in pages]
+    body.append("</urlset>")
+    return "\n".join(body), 200, {"Content-Type": "application/xml; charset=utf-8"}
+
+
+@public.route("/terms")
+def terms():
+    """Terms of use (copyright, permitted use, licensing, accounts). Text: templates/public/terms.html"""
+    return render_template("public/terms.html")
+
+
+@public.route("/privacy")
+def privacy():
+    """Privacy policy (what is collected and why). Text: templates/public/privacy.html"""
+    return render_template("public/privacy.html")
 
 
 @public.route("/about")
@@ -191,52 +241,40 @@ def leaderboard_data():
 
 @public.route("/puzzle/start", methods=["POST"])
 def puzzle_start():
-    """Deal a new shuffled board and remember it for this user (one game at a time)."""
+    """Deal a new shuffled board and remember it (one game at a time).
+    Members: kept on their leaderboard row.  Guests: kept in their (signed) session cookie."""
     data = request.get_json(silent=True) or {}
     n = data.get("n")
     if n not in PUZZLE_SIZES or not db.session.get(Photo, data.get("photo_id") or 0):
         return jsonify(ok=False, error="bad_request"), 400
     order = _shuffled(n * n)
-    row = _score_row(current_user.id)
-    row.active_token = secrets.token_hex(16)
-    row.active_n = n
-    row.active_order = json.dumps(order)
-    row.active_started = time.time()
-    db.session.commit()
-    return jsonify(ok=True, token=row.active_token, order=order)
-
-
-@public.route("/puzzle/finish", methods=["POST"])
-def puzzle_finish():
-    """Check a solved game, score it, and update this user's ONE leaderboard row."""
-    data = request.get_json(silent=True) or {}
-    row = PuzzleScore.query.filter_by(user_id=current_user.id).first()
-    if row is None or not row.active_token or data.get("token") != row.active_token:
-        return jsonify(ok=False, error="unknown_game"), 400
-
-    n, order = row.active_n, json.loads(row.active_order)
-    seconds = max(1, round(time.time() - row.active_started))
-    row.active_token = row.active_order = row.active_n = row.active_started = None   # a game counts once
-
-    # replay the swaps on the server's copy of the board
-    board, swaps = list(order), data.get("swaps")
-    total = n * n
-    valid = isinstance(swaps, list) and len(swaps) <= 5000
-    if valid:
-        for pair in swaps:
-            if (not isinstance(pair, list) or len(pair) != 2
-                    or not all(isinstance(x, int) and 0 <= x < total for x in pair) or pair[0] == pair[1]):
-                valid = False
-                break
-            a, b = pair
-            board[a], board[b] = board[b], board[a]
-    if not valid or board != list(range(total)):
+    token = secrets.token_hex(16)
+    if current_user.is_authenticated:
+        row = _score_row(current_user.id)
+        row.active_token, row.active_n = token, n
+        row.active_order, row.active_started = json.dumps(order), time.time()
         db.session.commit()
-        return jsonify(ok=False, error="not_solved"), 400
+    else:
+        session["guest_game"] = {"token": token, "n": n, "order": order, "started": time.time()}
+    return jsonify(ok=True, token=token, order=order)
 
-    moves, fewest = len(swaps), _fewest_swaps(order)
-    score = puzzle_score(total, moves, fewest, seconds)
 
+def check_solution(order, n, swaps):
+    """Replay the swaps on the server's copy of the board. Returns True if they really solve it."""
+    board, total = list(order), n * n
+    if not isinstance(swaps, list) or len(swaps) > 5000:
+        return False
+    for pair in swaps:
+        if (not isinstance(pair, list) or len(pair) != 2
+                or not all(isinstance(x, int) and 0 <= x < total for x in pair) or pair[0] == pair[1]):
+            return False
+        a, b = pair
+        board[a], board[b] = board[b], board[a]
+    return board == list(range(total))
+
+
+def add_game_to_row(row, score, total, moves, seconds):
+    """Count one solved game on a member's leaderboard row. Returns True if it's a new best."""
     row.games_played += 1
     row.total_score += score
     row.last_played_at = utcnow()
@@ -244,6 +282,48 @@ def puzzle_finish():
     if new_best:
         row.best_score, row.best_pieces = score, total
         row.best_moves, row.best_seconds = moves, seconds
+    return new_best
+
+
+GUEST_CLAIM_MINUTES = 10   # ✏️ a guest who logs in within this many minutes of solving keeps that score
+
+
+@public.route("/puzzle/finish", methods=["POST"])
+def puzzle_finish():
+    """Check a solved game and score it.
+    Members: their ONE leaderboard row is updated.
+    Guests: the score is shown but not saved, unless they log in / sign up within 10 minutes."""
+    data = request.get_json(silent=True) or {}
+    if current_user.is_authenticated:
+        row = PuzzleScore.query.filter_by(user_id=current_user.id).first()
+        if row is None or not row.active_token or data.get("token") != row.active_token:
+            return jsonify(ok=False, error="unknown_game"), 400
+        n, order, started = row.active_n, json.loads(row.active_order), row.active_started
+        row.active_token = row.active_order = row.active_n = row.active_started = None   # a game counts once
+    else:
+        game = session.pop("guest_game", None)                                         # a game counts once
+        if not game or data.get("token") != game.get("token"):
+            return jsonify(ok=False, error="unknown_game"), 400
+        n, order, started = game["n"], game["order"], game["started"]
+
+    seconds = max(1, round(time.time() - started))
+    swaps = data.get("swaps")
+    if not check_solution(order, n, swaps):
+        db.session.commit()
+        return jsonify(ok=False, error="not_solved"), 400
+
+    total, moves = n * n, len(swaps)
+    score = puzzle_score(total, moves, _fewest_swaps(order), seconds)
+
+    if not current_user.is_authenticated:
+        # remembered for a few minutes so logging in right now can still save it (tracking.claim_guest_puzzle)
+        session["guest_result"] = {"score": score, "total": total, "moves": moves,
+                                   "seconds": seconds, "at": time.time()}
+        return jsonify(ok=True, guest=True, score=score, seconds=seconds, moves=moves,
+                       login_url=url_for("auth.login", next=url_for("public.puzzle") + "#leaderboard"),
+                       register_url=url_for("auth.register"), minutes=GUEST_CLAIM_MINUTES)
+
+    new_best = add_game_to_row(row, score, total, moves, seconds)
     db.session.commit()
 
     board_info = leaderboard_data()

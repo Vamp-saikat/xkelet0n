@@ -1,4 +1,5 @@
 """Login (password or Google), register, logout, the idle "ping" + the admin_required helper."""
+import hashlib
 import re
 import secrets
 import time
@@ -11,7 +12,9 @@ from flask import (Blueprint, abort, current_app, flash, jsonify, redirect,
                    render_template, request, session, url_for)
 from flask_login import current_user, login_required, login_user, logout_user
 
+import alerts
 from models import Photo, User, db, utcnow
+from tracking import claim_guest_puzzle, link_visitor
 
 auth = Blueprint("auth", __name__)
 
@@ -41,19 +44,21 @@ def google_enabled(app=None):
     return bool(cfg.get("GOOGLE_CLIENT_ID") and cfg.get("GOOGLE_CLIENT_SECRET"))
 
 
-def start_visit(user):
+def start_visit(user, remember=False):
     """Everything that happens on a successful login (password, Google or new sign-up).
 
-    login_count +1 on every login → this is what the admin page's "Total visits" adds up.
+    remember=True keeps a visitor logged in for 30 days (REMEMBER_COOKIE_DURATION in config.py).
+    The admin is never remembered: the admin is logged out after IDLE_TIMEOUT_MINUTES instead.
     """
     user.failed_logins = 0
     user.locked_until = None
     user.last_login_at = utcnow()
     user.login_count = (user.login_count or 0) + 1
     db.session.commit()
-    # No "remember me": with the inactivity logout, every visit starts with a login.
-    login_user(user, remember=False)
+    login_user(user, remember=bool(remember) and not user.is_admin)
     session["last_seen"] = time.time()
+    claim_guest_puzzle(user)          # a puzzle solved just before logging in gets saved now
+    link_visitor(user)                # visitor statistics: this browser now belongs to this member
 
 
 def _wall_photos():
@@ -98,7 +103,7 @@ def login():
         elif user and user.is_blocked:
             flash("This account has been blocked by the site owner.", "error")
         elif user and user.check_password(password):
-            start_visit(user)
+            start_visit(user, remember=request.form.get("remember"))
             return redirect(_safe_next(request.args.get("next")) or url_for("public.home"))
         else:
             if user:
@@ -122,6 +127,8 @@ def register():
         return redirect(url_for("public.home"))
 
     form = {"username": "", "email": ""}
+    if request.method == "POST" and request.form.get("website"):     # hidden trap field: only bots fill it in
+        return redirect(url_for("public.home"))
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         email = request.form.get("email", "").strip().lower()
@@ -150,7 +157,7 @@ def register():
             user = User(username=username, email=email, is_admin=False)
             user.set_password(password)
             db.session.add(user)
-            start_visit(user)
+            start_visit(user, remember=True)
             flash(f"Welcome, {username}!", "success")
             return redirect(url_for("public.home"))
 
@@ -170,7 +177,7 @@ def logout():
 # ---------- Sign in with Google ----------
 
 def _username_from(email, name):
-    """Make a valid, unused username for a new Google user, e.g. 'pritasmi' or 'pritasmi2'."""
+    """Make a valid, unused username for a new Google user, e.g. 'asha' or 'asha2'."""
     base = re.sub(r"[^A-Za-z0-9_.]", "", (email.split("@")[0] if email else "") or name or "")[:26]
     if len(base) < 3:
         base = (base + "user")[:26]
@@ -235,11 +242,67 @@ def google_callback():
         flash("This account has been blocked by the site owner.", "error")
         return redirect(url_for("auth.login"))
 
-    start_visit(user)
+    start_visit(user, remember=True)     # Google sign-ins stay logged in for 30 days (not the admin)
     return redirect(session.pop("after_login", None) or url_for("public.home"))
 
 
 # ---------- inactivity logout ----------
+
+# ---------- forgot password (approved by the admin) ----------
+#   1. /forgot: the visitor types their username or email. The same answer is shown whether or not
+#      the account exists (so nobody can use this page to find out who has an account).
+#   2. You see "Reset requested" at Admin › Accounts and press "Create reset link" (valid 24 hours).
+#   3. You send that link to them (WhatsApp, email, Instagram). They open it and choose a new password.
+#   The admin's own password is never reset here: use  flask --app app create-admin  on the server.
+RESET_HOURS = 24
+FORGOT_PER_HOUR = 3
+
+
+def reset_hash(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+@auth.route("/forgot", methods=["GET", "POST"])
+def forgot():
+    if current_user.is_authenticated:
+        return redirect(url_for("public.home"))
+    sent = False
+    if request.method == "POST":
+        sent = True
+        recent = [t for t in session.get("forgot_times", []) if time.time() - t < 3600]
+        who = (request.form.get("who") or "").strip().lower()[:120]
+        if not request.form.get("website") and who and len(recent) < FORGOT_PER_HOUR:
+            session["forgot_times"] = recent + [time.time()]
+            user = User.query.filter((db.func.lower(User.username) == who) | (User.email == who)).first()
+            if user and not user.is_admin and not user.is_blocked:
+                user.reset_requested_at = utcnow()
+                db.session.commit()
+                alerts.notify(f"🔑 {user.username} asked for a password reset.\n"
+                              f"Create their link: {url_for('admin.users', _external=True)}")
+    return render_template("auth/forgot.html", sent=sent)
+
+
+@auth.route("/reset/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    user = User.query.filter_by(reset_token_hash=reset_hash(token)).first() if len(token) < 100 else None
+    if user is None or user.is_admin or not user.reset_expires_at or user.reset_expires_at < utcnow():
+        return render_template("auth/reset.html", invalid=True), 404
+    error = None
+    if request.method == "POST":
+        pw, pw2 = request.form.get("password") or "", request.form.get("password2") or ""
+        if len(pw) < 8:
+            error = "Use at least 8 characters."
+        elif pw != pw2:
+            error = "The two passwords don't match."
+        else:
+            user.set_password(pw)
+            user.reset_token_hash = user.reset_expires_at = user.reset_requested_at = None
+            user.failed_logins, user.locked_until = 0, None
+            db.session.commit()
+            flash("Password changed. Log in with your new password.", "success")
+            return redirect(url_for("auth.login"))
+    return render_template("auth/reset.html", invalid=False, username=user.username, error=error)
+
 
 @auth.route("/ping")
 def ping():

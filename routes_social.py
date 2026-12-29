@@ -6,10 +6,11 @@ the person who wrote it and by the admin.
 """
 from datetime import timedelta
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, url_for
 from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 
+import alerts
 import site_settings
 from models import Comment, Feedback, Photo, PhotoLike, db, utcnow
 from routes_auth import EMAIL_RE
@@ -57,12 +58,22 @@ def _comment_json(c):
     }
 
 
+def count_view(photo_id):
+    """+1 on the photo's view counter (Admin › Analytics › Most viewed). You and robots aren't counted."""
+    from tracking import BOT_RE
+    if (current_user.is_authenticated and current_user.is_admin) or BOT_RE.search(request.user_agent.string or ""):
+        return
+    db.session.execute(db.update(Photo).where(Photo.id == photo_id).values(views=Photo.views + 1))
+    db.session.commit()
+
+
 # ---------- likes + comments ----------
 
 @social.route("/photos/<int:photo_id>/social")
 def photo_social(photo_id):
     """Everything the viewer needs for one photo: likes, whether I liked it, and the comments."""
     photo = db.get_or_404(Photo, photo_id)
+    count_view(photo.id)
     liked = bool(current_user.is_authenticated and
                  PhotoLike.query.filter_by(photo_id=photo.id, user_id=current_user.id).first())
     comments = (Comment.query.filter_by(photo_id=photo.id)
@@ -133,6 +144,8 @@ def delete_comment(comment_id):
 def send_feedback():
     """Save a message from the Contact panel. The admin reads them at /admin/inbox."""
     data = request.get_json(silent=True) or {}
+    if data.get("website"):                    # hidden trap field: only bots fill it in
+        return jsonify(ok=True, name="")
     kind = data.get("kind")
     message = (data.get("message") or "").strip()
     if current_user.is_authenticated:
@@ -157,4 +170,6 @@ def send_feedback():
     db.session.add(Feedback(user_id=current_user.id if current_user.is_authenticated else None,
                             name=name, email=email, kind=kind, message=message))
     db.session.commit()
+    alerts.notify(f"✉️ New {kind.lower()} from {name or 'a visitor'}{' (' + email + ')' if email else ''}:\n"
+                  f"{message[:600]}\nOpen: {url_for('admin.inbox', _external=True)}")
     return jsonify(ok=True, name=name)

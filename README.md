@@ -14,9 +14,12 @@ xkelet0n/
 ├── app.py               ← starts the site (also the "create-admin" command)
 ├── site_settings.py     ← EDIT ME: site name, categories, states, social links, image sizes
 ├── config.py            ← technical settings (login required?, sign-up on/off, upload limit)
-├── models.py            ← database tables: User, Photo, Trip
+├── models.py            ← database tables: User, Photo, Trip, Visitor, Visit, Gear, orders…
+├── tracking.py          ← visitor statistics (counts visits + time on site; no IP addresses)
+├── analytics.py         ← turns those statistics into the admin counters + charts
+├── alerts.py            ← optional Telegram message for new orders / messages / reset requests
 ├── routes_public.py     ← pages viewers see (home, categories, locations, trips, about, puzzle)
-├── routes_auth.py       ← login, sign-up, logout
+├── routes_auth.py       ← login, sign-up, logout, forgot password
 ├── routes_admin.py      ← admin-only pages (upload, edit, delete, users)
 ├── image_tools.py       ← resizes uploads, makes thumbnails, removes GPS data
 ├── wsgi.py              ← entry point for the web host
@@ -25,9 +28,10 @@ xkelet0n/
 │
 ├── templates/           ← the HTML pages
 │   ├── base.html            sidebar, logo, footer (shared by every page)
-│   ├── public/              home, categories, category_detail, locations, trips, about, puzzle
-│   ├── auth/                _auth_layout.html (shared photo-wall design), login, register
-│   ├── admin/               dashboard, edit_photo, edit_trip, users (+ shared form fields)
+│   ├── public/              home, categories, category_detail, locations, trips, about, puzzle,
+│   │                        shop, photo (one photo's share page), terms, privacy
+│   ├── auth/                _auth_layout.html (shared photo-wall design), login, register, forgot, reset
+│   ├── admin/               dashboard, analytics, shop, inbox, edit_photo, edit_trip, users
 │   ├── partials/            _macros.html (photo card), _india_map.svg (the map)
 │   └── errors/error.html
 │
@@ -173,20 +177,42 @@ Download `instance/xkelet0n.db` and the `static/uploads/` folder from the **File
 
 ## 4. How accounts work
 
+* **Name and logo:** the site shows **lens_n_liners** (`SITE_NAME` in `site_settings.py`). On a
+  computer the logo is ☰ while the menu is closed and turns into lens_n_liners when the menu opens.
+  The login and sign-up pages have no page menu (only the logo, Instagram, Log in and Contact).
+* **Logging in is optional.** Anyone can browse every page. An account is only needed to like,
+  comment and save puzzle scores. (Set `REQUIRE_LOGIN=1` to go back to "log in to see anything".)
 * **Admin:** created only with `flask --app app create-admin`. Run the same command again with
-  the same username to reset your password.
-* **Viewers:** sign up at `/register`. They can see every page; admin pages show "Only the site owner can open this page."
+  the same username to reset your password. The admin password is never reset from the website.
+* **Viewers:** sign up at `/register` (or with Google). Admin pages show "Only the site owner can open this page."
+* **Keep me logged in:** ticked by default on the login page → visitors stay logged in for 30 days
+  (Google sign-ins too). **You (admin) are never kept logged in** and are logged out after
+  10 minutes of no activity ("Still there?" card 1 minute before). Change with `IDLE_TIMEOUT_MINUTES`.
+* **Forgot password:** visitors press *Forgot password?* and type their username or email. You get a
+  **Reset requested** badge at Admin → viewer accounts (and a Telegram message if set up). Press
+  **Reset link**, copy the link and send it to them (WhatsApp / email). It works once, for 24 hours.
 * **Admin → "viewer accounts"** lists every viewer: username, email, date joined, last login and
   number of logins. You can block or delete accounts there.
 * Passwords are stored as one-way hashes (scrypt), so **nobody can read them, including you**.
-  That's normal, and it means a leaked database doesn't reveal anyone's password.
 * After 5 wrong passwords, an account is locked for 10 minutes.
-* **Inactivity logout:** after 10 minutes with no mouse, keyboard, scroll or touch activity,
-  everyone (you too) is logged out. A "Still there?" card appears 1 minute before. After logging
-  back in you return to the same page. Change the minutes with `IDLE_TIMEOUT_MINUTES` (0 = off).
-* **Admin hub counters:** *Unique visitors* = people who have logged in (each counted once);
-  *Total visits* = every login added up (one person logging in twice = 2). Your own admin logins
-  aren't counted. Worked out in `routes_admin.py → dashboard`.
+* **Visitor counters (Admin hub) and Admin → Analytics:**
+  * *Unique visitors* = members counted by account (phone + laptop = 1 person) **plus** guests
+    counted by browser. The note under it splits members and guests.
+  * *Total visits* = every visit. Coming back after 30 minutes of nothing = a new visit.
+  * *Avg time per visitor* = time with a page open **and in use**, divided by visitors.
+  * **Analytics** page: visitors per day, new vs returning, growth, time on site, average time,
+    devices, where people came from (Instagram, Google, WhatsApp…), most viewed photos. 7/30/90 days, India time.
+  * You and search-engine robots are never counted. No IP addresses are stored; a random number in
+    a cookie (`xk_vid`) tells browsers apart. Code: `tracking.py`, `analytics.py`.
+* **Puzzle:** anyone can play. Guests see their score with "log in to save it"; if they log in or
+  sign up within 10 minutes, that score goes onto the leaderboard.
+* **First-visit tour:** the first time someone opens the home page, a short guided tour points out
+  the menu, Puzzle, Shop, photos, Log in and Contact. It shows once per browser; **Take the tour** in
+  the footer replays it. Change the words in `static/js/tour.js`.
+* **Share:** every photo has its own page, `/photo/<number>`. The **Share** button (in the viewer and
+  on that page) opens the phone's share sheet or copies the link. WhatsApp/Instagram show the photo as a preview.
+  `/sitemap.xml` lists every page for Google; `/robots.txt` keeps admin pages out and asks AI
+  scrapers not to collect your photos.
 * **Puzzle leaderboard** (below the puzzle): one row per person, showing their best game, updated
   every time they solve a puzzle. The server deals each shuffle and replays the moves to check the
   solve, so scores can't be faked. Scoring rules: `puzzle_score()` in `routes_public.py`.
@@ -205,6 +231,42 @@ Download `instance/xkelet0n.db` and the `static/uploads/` folder from the **File
   On the login page the photo wall follows the phone: tilt it to steer, wave it for a springy
   push. On iPhone, tap **Move the wall with your phone** once to allow it. The motion sensor
   only works on the live https site (and on `localhost`), not over plain http on your Wi-Fi.
+
+* **Shop (🏪 in the menu):** one page, two tabs.
+  * **Buy a photo:** visitors pick a photo, choose the licence (Personal / Social media / Commercial)
+    and the file (web size or full resolution), type **what they'd like to pay** (or tick "suggest a
+    price"), add a WhatsApp number and where they'll use it. No prices are shown on the site. You
+    agree the price on WhatsApp, they pay by UPI, and you send the original file + a licence.
+    Requests arrive at **Admin → Inbox → Orders** (WhatsApp button, status New → Price agreed →
+    Paid → File sent). Switch the whole tab **on/off at Admin → Shop & gear**.
+  * **My gear:** your gear with Amazon affiliate links and the required disclosure line. Add, edit,
+    hide, reorder and delete items at **Admin → Shop & gear** (your own photo or an icon; optionally
+    show the photos taken with that camera). Each "View on Amazon" click is counted.
+  * Use the links from Amazon's **SiteStripe** bar so they carry your Associates tag. Only Amazon
+    India links (amazon.in, amzn.to, amzn.in) are accepted.
+  * Words for the licence choices, gear types and icons: `site_settings.py` (Shop section).
+  * **My gear** has its own on/off switch too (same page). With both switched off, the Shop icon
+    disappears from the menu for visitors (you still see it).
+  * The full-screen photo viewer gets a **Buy** button while the Buy tab is on.
+
+* **Copyright:** every page ends with "© 2027 lens_n_liners · All rights reserved" under
+  "made with ❤", next to **Privacy** and **Terms** (`/privacy`, `/terms`). New uploads also get the
+  notice written inside the image file (Artist + Copyright). For photos uploaded before this update,
+  run once: `flask --app app stamp-copyright`. Change the wording in `site_settings.py`
+  (`COPYRIGHT_TEXT`, `LEGAL_JURISDICTION`, `LEGAL_EFFECTIVE_DATE`).
+* **Spam protection:** sign-up, feedback, forgot-password and order forms have a hidden "trap" field
+  that only robots fill in; those submissions are silently thrown away.
+
+### Instant alerts on Telegram (optional)
+Get a phone notification for every new order, message and password-reset request.
+1. In Telegram, message **@BotFather** → `/newbot` → copy the token it gives you.
+2. Send any message to your new bot, then open
+   `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy the number after `"chat":{"id":`.
+3. Add both to `instance/.env` (laptop and server) and restart:
+   ```
+   TELEGRAM_BOT_TOKEN=123456:ABC...
+   TELEGRAM_CHAT_ID=123456789
+   ```
 
 ### Sign in with Google (optional)
 The "Continue with Google" button appears once you add two keys from Google. It's free.
@@ -235,11 +297,12 @@ Put these in `instance/.env` (on the server, the service file's values win):
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `REQUIRE_LOGIN` | `1` | `1` = visitors must log in to see anything. `0` = anyone can browse; only admin pages need a login. |
+| `REQUIRE_LOGIN` | `0` | `0` = anyone can browse (account only for likes, comments, puzzle scores). `1` = visitors must log in to see anything. |
 | `ALLOW_REGISTRATION` | `1` | `0` turns off the sign-up page (only you can log in). |
 | `SECURE_COOKIES` | `0` | Set to `1` when the site runs on https. |
 | `SECRET_KEY` | auto | Created automatically in `instance/secret_key`. |
-| `IDLE_TIMEOUT_MINUTES` | `10` | Log out after this many minutes of no activity. `0` = never. |
+| `IDLE_TIMEOUT_MINUTES` | `10` | Log the **admin** out after this many minutes of no activity. `0` = never. |
+| `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | empty | Instant alerts on Telegram (see above). |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | Turn on "Sign in with Google" (see above). |
 
 ---

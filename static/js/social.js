@@ -102,9 +102,11 @@
     }
 
     // ---------- a new photo is on screen ----------
+    const buyLink = q('.lb-buy');
     box.addEventListener('viewer:show', e => {
         current = e.detail;
         const id = current.id;
+        if (buyLink && id) buyLink.href = `${buyLink.dataset.shop}?tab=buy&photo=${id}`;
         const known = cache.get(id);
         paintLike(known ? known.likes : current.likes, known ? known.liked : false);
         paintCount(known ? known.comments.length : current.comments);
@@ -124,6 +126,13 @@
         }).catch(() => { /* aborted or offline */ });
     });
     box.addEventListener('viewer:close', () => setPanel(false));
+
+    // ---------- share (the photo's own page: /photo/<id>) ----------
+    const shareBtn = q('.lb-share');
+    if (shareBtn) shareBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (current && current.id) window.xkShare(`${shareBtn.dataset.shareBase}${current.id}`, current.title, shareBtn);
+    });
 
     // ---------- like ----------
     function needLogin() {

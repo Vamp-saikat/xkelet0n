@@ -1,0 +1,181 @@
+{#
+  SHOP  (URL: /shop)   · one menu icon, two tabs
+    • Buy a photo — visitors pick a photo, choose the licence + file, type what they'd like to pay
+                    (or ask you to suggest a price) and send a request. No prices are shown anywhere.
+                    Switch this tab on/off at Admin › Shop & gear.
+    • My gear     — your gear with Amazon affiliate links. Add items, and switch it on/off, at Admin › Shop & gear.
+  With only one section on, the tabs are hidden and that section fills the page.
+  Requests go to routes_shop.py → send_request and arrive at Admin › Inbox › Orders.
+  ✏️ Words for the licence choices: site_settings.py (LICENSE_USES, LICENSE_FILES, AFFILIATE_DISCLOSURE).
+  Look: static/css/shop.css · Behaviour: static/js/shop.js
+#}
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import thumb_url, full_url %}
+{% block title %}Shop | {{ site.SITE_NAME }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/shop.css') }}">{% endblock %}
+
+{% block content %}
+<div class="page-header shop-header">
+    <h1>the <span>shop</span></h1>
+    <p class="eyebrow">{% if buy_enabled %}Digital licences{% endif %}{% if buy_enabled and gear_enabled %} &bull; {% endif %}{% if gear_enabled %}My gear{% endif %}</p>
+</div>
+
+<div class="page-body" id="shop" data-request-url="{{ url_for('shop.send_request') }}"
+     data-open-photo="{{ open_photo or '' }}">
+    {% if not buy_enabled and not gear_enabled %}
+    <p class="empty-note">Both Shop sections are switched off, so visitors don't see the Shop. Turn one on at
+        <a href="{{ url_for('admin.shop_admin') }}">Admin › Shop &amp; gear</a>.</p>
+    {% endif %}
+    {% if buy_enabled and gear_enabled %}
+    <div class="shop-tabs" role="tablist" aria-label="Shop sections">
+        <span class="shop-tab-ink" aria-hidden="true"></span>
+        <button class="shop-tab{{ ' is-active' if tab == 'buy' }}" role="tab" data-tab="buy" aria-selected="{{ 'true' if tab == 'buy' else 'false' }}" aria-controls="pane-buy">
+            <span class="material-icons" aria-hidden="true">photo_library</span>Buy a photo</button>
+        <button class="shop-tab{{ ' is-active' if tab == 'gear' }}" role="tab" data-tab="gear" aria-selected="{{ 'true' if tab == 'gear' else 'false' }}" aria-controls="pane-gear">
+            <span class="material-icons" aria-hidden="true">photo_camera</span>My gear</button>
+    </div>
+    {% endif %}
+
+    {% if buy_enabled %}
+    {# ===== BUY A PHOTO ===== #}
+    <section class="shop-pane{{ ' is-active' if tab == 'buy' }}" id="pane-buy" role="tabpanel">
+        <ol class="shop-steps">
+            <li><span class="material-icons" aria-hidden="true">touch_app</span><div><b>Pick a photo</b><small>and how you'll use it</small></div></li>
+            <li><span class="material-icons" aria-hidden="true">chat</span><div><b>We agree a price</b><small>on WhatsApp · pay by UPI</small></div></li>
+            <li><span class="material-icons" aria-hidden="true">download</span><div><b>Get the file + licence</b><small>download link &amp; licence PDF</small></div></li>
+        </ol>
+        <div class="shop-grid">
+            {% for p in photos %}
+            <article class="p-card" style="animation-delay: {{ [loop.index0, 12]|min * 50 }}ms">
+                <div class="p-img"><img src="{{ thumb_url(p) }}" alt="{{ p.title }}" loading="lazy"></div>
+                <div class="p-info">
+                    <div class="p-text"><h3>{{ p.title }}</h3><p>{{ p.place or p.category }}</p></div>
+                    <button type="button" class="p-buy" data-photo="{{ p.id }}" data-title="{{ p.title }}"
+                            data-place="{{ p.place or p.category }}" data-img="{{ full_url(p) }}">
+                        <span class="material-icons" aria-hidden="true">shopping_bag</span>Buy</button>
+                </div>
+            </article>
+            {% else %}
+            <p class="empty-note">No photos yet.</p>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {# ===== MY GEAR ===== #}
+    {% if gear_enabled %}
+    <section class="shop-pane{{ ' is-active' if tab == 'gear' }}" id="pane-gear" role="tabpanel">
+        {% if gear %}
+        <p class="gear-disclosure"><span class="material-icons" aria-hidden="true">info</span>{{ site.AFFILIATE_DISCLOSURE }}</p>
+        <div class="gear-grid">
+            {% for c in gear %}{% set g = c.gear %}
+            <article class="g-card" style="animation-delay: {{ [loop.index0, 12]|min * 50 }}ms">
+                {% if g.image_filename %}
+                <div class="g-photo"><img src="{{ url_for('static', filename='uploads/gear/' ~ g.image_filename) }}" alt="{{ g.name }}" loading="lazy"></div>
+                {% endif %}
+                <div class="g-top">
+                    {% if not g.image_filename %}<div class="g-icon"><span class="material-icons" aria-hidden="true">{{ g.icon }}</span></div>{% endif %}
+                    <div><p class="g-kind">{{ g.kind }}</p><p class="g-name">{{ g.name }}</p></div>
+                </div>
+                {% if g.why %}<p class="g-why">{{ g.why }}</p>{% endif %}
+                {% if c.count %}
+                <div class="g-seen">{% for p in c.seen %}<img src="{{ thumb_url(p) }}" alt="" loading="lazy">{% endfor %}
+                    <span>{{ c.count }} photo{{ 's' if c.count != 1 }} on this site</span></div>
+                {% endif %}
+                <a class="g-amz" href="{{ url_for('shop.gear_link', gear_id=g.id) }}" target="_blank" rel="sponsored nofollow noopener">
+                    View on Amazon <span class="material-icons" aria-hidden="true">open_in_new</span></a>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="empty-note">Gear list coming soon.</p>
+        {% endif %}
+    </section>
+    {% endif %}
+</div>
+
+{% if buy_enabled %}
+{# ===== ORDER SHEET (opens from a photo's "Buy" button) ===== #}
+<div class="order" id="order" hidden>
+    <div class="order-backdrop" data-close></div>
+    <aside class="order-sheet" role="dialog" aria-modal="true" aria-labelledby="orderTitle">
+        <button type="button" class="order-close" data-close aria-label="Close"><span class="material-icons">close</span></button>
+        <div class="order-preview">
+            <div class="order-frame"><img id="orderImg" alt="">
+                <span class="lic-badge" id="licBadge"><span class="material-icons" aria-hidden="true">verified</span><span></span></span></div>
+        </div>
+        <form class="order-body" id="orderForm" novalidate>
+            <p class="order-eyebrow" id="orderPlace"></p>
+            <h2 id="orderTitle"></h2>
+            <ol class="order-progress"><li class="is-on">Choose</li><li>Your details</li><li>Done</li></ol>
+
+            {# step 1: licence, file, amount #}
+            <div class="order-step is-on" data-step="1">
+                <p class="opt-label first">How will you use it?</p>
+                <div class="chips chips-col" role="radiogroup" aria-label="Licence">
+                    {% for key, (title, hint, icon) in site.LICENSE_USES.items() %}
+                    <label class="chip-opt"><input type="radio" name="usage" value="{{ key }}" {{ 'checked' if loop.first }}>
+                        <span class="lic-t"><span class="material-icons" aria-hidden="true">{{ icon }}</span>{{ title }}</span><small>{{ hint }}</small></label>
+                    {% endfor %}
+                </div>
+                <p class="opt-label">File</p>
+                <div class="chips" role="radiogroup" aria-label="File">
+                    {% for key, (title, hint) in site.LICENSE_FILES.items() %}
+                    <label class="chip-opt"><input type="radio" name="resolution" value="{{ key }}" {{ 'checked' if loop.last }}>
+                        {{ title }}<small>{{ hint }}</small></label>
+                    {% endfor %}
+                </div>
+                <div class="offer">
+                    <label class="opt-label" for="offer">What would you like to pay?</label>
+                    <div class="offer-field">
+                        <span class="offer-cur" aria-hidden="true">₹</span>
+                        <input type="text" id="offer" name="offer" inputmode="numeric" autocomplete="off"
+                               placeholder="Enter an amount" maxlength="9" aria-describedby="offerNote">
+                    </div>
+                    <label class="offer-unsure"><input type="checkbox" name="suggest" id="suggest"> Not sure, please suggest a price</label>
+                    <p class="offer-note" id="offerNote"><span class="material-icons" aria-hidden="true">chat</span>
+                        Just a starting point. We agree the final price on WhatsApp, and nothing is charged now.</p>
+                </div>
+                <p class="order-error" role="alert" hidden></p>
+                <div class="order-actions">
+                    <span></span>
+                    <button type="button" class="btn-dark" id="toDetails">Continue <span class="material-icons" aria-hidden="true">arrow_forward</span></button>
+                </div>
+            </div>
+
+            {# step 2: contact details #}
+            <div class="order-step" data-step="2">
+                <div class="order-summary" id="orderSummary"></div>
+                {% if current_user.is_authenticated %}
+                <p class="order-from">Sending as <b>{{ current_user.username }}</b> · {{ current_user.email }}</p>
+                {% else %}
+                <label class="f"><span>Name</span><input name="name" maxlength="60" autocomplete="name"></label>
+                <label class="f"><span>Email</span><input name="email" type="email" maxlength="120" autocomplete="email"></label>
+                {% endif %}
+                <label class="f"><span>WhatsApp / phone</span><input name="phone" type="tel" inputmode="tel" maxlength="20" placeholder="+91" autocomplete="tel"></label>
+                <label class="f"><span>Where will you use it?</span><input name="use_description" maxlength="300" placeholder="e.g. my travel blog, a café menu, my bedroom wall"></label>
+                <label class="f"><span>Note (optional)</span><textarea name="note" rows="2" maxlength="500" placeholder="Anything I should know?"></textarea></label>
+                <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+                <p class="order-error" role="alert" hidden></p>
+                <div class="order-actions">
+                    <button type="button" class="btn-ghost" id="backToChoose"><span class="material-icons" aria-hidden="true">arrow_back</span>Back</button>
+                    <button type="submit" class="btn-dark" id="sendReq">Send request <span class="material-icons" aria-hidden="true">send</span></button>
+                </div>
+            </div>
+
+            {# step 3: done #}
+            <div class="order-step order-done" data-step="3">
+                <div class="done-check"><span class="material-icons" aria-hidden="true">check</span></div>
+                <h3>Request sent!</h3>
+                <p class="done-ref">Request <b id="doneRef"></b></p>
+                <p>I'll message you on WhatsApp within 24 hours to agree the price. After you pay by UPI,
+                    you get a download link for the file and your licence PDF. <b>Nothing to pay now.</b></p>
+                <button type="button" class="btn-ghost" data-close>Back to the shop</button>
+            </div>
+        </form>
+    </aside>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/shop.js') }}"></script>{% endblock %}

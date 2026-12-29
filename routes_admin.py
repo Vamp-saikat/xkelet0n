@@ -1,15 +1,17 @@
 """Admin-only pages: upload photos, plan trips, manage visitors."""
-from datetime import datetime
+import secrets
+from datetime import datetime, timedelta
 
-from flask import (Blueprint, abort, current_app, flash, redirect,
+from flask import (Blueprint, abort, current_app, flash, redirect, session,
                    render_template, request, url_for)
 from flask_login import current_user
 
+import analytics
 import image_tools
 import site_settings
 from sqlalchemy import func
 
-from models import Comment, Feedback, Photo, PuzzleScore, Trip, User, db
+from models import Comment, Feedback, Gear, LicenseRequest, Photo, PuzzleScore, SiteSetting, Trip, User, db, utcnow
 from routes_auth import admin_required
 
 admin = Blueprint("admin", __name__, url_prefix="/admin")
@@ -65,16 +67,26 @@ def dashboard():
     trips = Trip.query.order_by(Trip.start_date.desc().nullsfirst()).all()
     stats = {"photos": len(photos), "trips": len(trips),
              "viewers": User.query.filter_by(is_admin=False).count()}
-    # The two counters at the top. Your own (admin) logins are not counted.
-    #   unique_visitors = people who have logged in at least once (each person counted once)
-    #   total_visits    = every login added up (one person logging in twice = 2)
-    visitors = User.query.filter(User.is_admin.is_(False), User.login_count > 0)
-    stats["unique_visitors"] = visitors.count()
-    stats["total_visits"] = (db.session.query(func.coalesce(func.sum(User.login_count), 0))
-                             .filter(User.is_admin.is_(False)).scalar())
-    stats["latest_visitor"] = visitors.order_by(User.last_login_at.desc()).first()
+    # The counters at the top come from visitor statistics (analytics.py / tracking.py):
+    #   unique visitors = members counted by account + guests counted by browser. You are never counted.
+    #   total visits    = every visit (30 min of nothing → the next page is a new visit)
+    stats["visitors"] = analytics.summary()
+    stats["latest_visitor"] = (User.query.filter(User.is_admin.is_(False), User.login_count > 0)
+                               .order_by(User.last_login_at.desc()).first())
     stats["puzzle_players"] = PuzzleScore.query.filter(PuzzleScore.games_played > 0).count()
-    return render_template("admin/dashboard.html", photos=photos, trips=trips, stats=stats)
+    return render_template("admin/dashboard.html", photos=photos, trips=trips, stats=stats,
+                           nice_duration=analytics.nice_duration)
+
+
+# ---------- analytics ----------
+
+@admin.route("/analytics")
+@admin_required
+def analytics_page():
+    """Charts: visitors per day, growth, time on site, new vs returning, devices, sources, top photos."""
+    days = request.args.get("days", 30, type=int)
+    return render_template("admin/analytics.html", r=analytics.report(days), ranges=analytics.RANGES,
+                           summary=analytics.summary(), nice_duration=analytics.nice_duration)
 
 
 # ---------- photos ----------
@@ -189,9 +201,29 @@ def delete_trip(trip_id):
 @admin.route("/users")
 @admin_required
 def users():
-    """List of all accounts (admin first, then newest sign-ups)."""
-    all_users = User.query.order_by(User.is_admin.desc(), User.created_at.desc()).all()
-    return render_template("admin/users.html", users=all_users)
+    """List of all accounts (admin first, then password-reset requests, then newest sign-ups)."""
+    all_users = User.query.order_by(User.is_admin.desc(), User.reset_requested_at.desc().nullslast(),
+                                    User.created_at.desc()).all()
+    return render_template("admin/users.html", users=all_users, reset_link=session.pop("reset_link", None))
+
+
+@admin.route("/users/<int:user_id>/reset-link", methods=["POST"])
+@admin_required
+def make_reset_link(user_id):
+    """Create a one-time "choose a new password" link (24 h) for a visitor. Shown once, to copy and send."""
+    from routes_auth import RESET_HOURS, reset_hash
+    user = db.get_or_404(User, user_id)
+    if user.is_admin:
+        flash("The admin password is reset on the server: flask --app app create-admin", "error")
+        return redirect(url_for("admin.users"))
+    token = secrets.token_urlsafe(32)
+    user.reset_token_hash = reset_hash(token)
+    user.reset_expires_at = utcnow() + timedelta(hours=RESET_HOURS)
+    user.reset_requested_at = None
+    db.session.commit()
+    session["reset_link"] = {"user": user.username, "email": user.email,
+                             "url": url_for("auth.reset_password", token=token, _external=True)}
+    return redirect(url_for("admin.users"))
 
 
 @admin.route("/users/<int:user_id>/block", methods=["POST"])
@@ -226,11 +258,15 @@ def delete_user(user_id):
 @admin.route("/inbox")
 @admin_required
 def inbox():
-    """Messages sent from the Contact panel (newest first) and the latest photo comments."""
+    """Two tabs: Messages (Contact panel + latest comments) and Orders (Shop licence requests)."""
+    tab = "orders" if request.args.get("tab") == "orders" else "messages"
     messages = Feedback.query.order_by(Feedback.created_at.desc()).all()
     comments = Comment.query.order_by(Comment.created_at.desc()).limit(50).all()
-    return render_template("admin/inbox.html", messages=messages, comments=comments,
-                           unread=sum(1 for m in messages if not m.is_read))
+    orders = LicenseRequest.query.order_by(
+        (LicenseRequest.status == "New").desc(), LicenseRequest.created_at.desc()).all()
+    return render_template("admin/inbox.html", tab=tab, messages=messages, comments=comments, orders=orders,
+                           unread=sum(1 for m in messages if not m.is_read),
+                           statuses=LicenseRequest.STATUSES)
 
 
 @admin.route("/inbox/<int:message_id>/read", methods=["POST"])
@@ -266,3 +302,170 @@ def delete_comment(comment_id):
     db.session.commit()
     flash("Comment deleted.", "success")
     return redirect(url_for("admin.inbox") + "#comments")
+
+
+
+# ---------- Shop orders (licence requests) ----------
+
+@admin.route("/orders/<int:order_id>/status", methods=["POST"])
+@admin_required
+def order_status(order_id):
+    order = db.get_or_404(LicenseRequest, order_id)
+    status = request.form.get("status")
+    if status in LicenseRequest.STATUSES:
+        order.status = status
+        db.session.commit()
+        flash(f"{order.ref}: {status}.", "success")
+    return redirect(url_for("admin.inbox", tab="orders") + f"#order-{order.id}")
+
+
+@admin.route("/orders/<int:order_id>/delete", methods=["POST"])
+@admin_required
+def delete_order(order_id):
+    order = db.get_or_404(LicenseRequest, order_id)
+    db.session.delete(order)
+    db.session.commit()
+    flash(f"Request {order.ref} deleted.", "success")
+    return redirect(url_for("admin.inbox", tab="orders"))
+
+
+# ---------- Shop & gear ----------
+
+def _gear_from_form(gear):
+    """Fill a Gear from the add/edit form. Returns an error message, or None if everything is fine."""
+    from routes_shop import is_amazon_link
+    kind = request.form.get("kind", "")
+    name = request.form.get("name", "").strip()
+    url = request.form.get("amazon_url", "").strip()
+    if kind not in site_settings.GEAR_KINDS:
+        return "Choose what kind of gear it is."
+    if not name:
+        return "Give it a name."
+    if not is_amazon_link(url):
+        return "The link must be an Amazon India link (amazon.in, amzn.to or amzn.in)."
+    gear.kind, gear.name, gear.amazon_url = kind, name[:80], url[:500]
+    gear.why = request.form.get("why", "").strip()[:300]
+    icon = request.form.get("icon", "")
+    gear.icon = icon if icon in site_settings.GEAR_ICONS else "photo_camera"
+    gear.camera_match = request.form.get("camera_match", "").strip()[:100] or None
+    gear.is_visible = bool(request.form.get("is_visible"))
+    file = request.files.get("image")
+    if file and file.filename:
+        ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
+        if ext not in current_app.config["ALLOWED_EXTENSIONS"]:
+            return "Only JPG, PNG or WEBP pictures."
+        try:
+            new_name = image_tools.process_gear_image(file, current_app.config["UPLOAD_DIR"])
+        except ValueError as e:
+            return str(e)
+        image_tools.delete_gear_image(gear.image_filename, current_app.config["UPLOAD_DIR"])
+        gear.image_filename = new_name
+    elif request.form.get("remove_image"):
+        image_tools.delete_gear_image(gear.image_filename, current_app.config["UPLOAD_DIR"])
+        gear.image_filename = None
+    return None
+
+
+def _camera_names():
+    """Camera names found in your photos, offered as "match photos taken with…"."""
+    rows = db.session.query(Photo.camera).filter(Photo.camera.isnot(None)).distinct().all()
+    return sorted(r[0] for r in rows if r[0])
+
+
+@admin.route("/shop")
+@admin_required
+def shop_admin():
+    """Shop settings (Buy a photo on/off) + add gear + the list of gear on the Shop."""
+    gear = Gear.query.order_by(Gear.sort_order, Gear.id).all()
+    return render_template("admin/shop.html", gear=gear, cameras=_camera_names(),
+                           buy_enabled=SiteSetting.get_bool("shop_buy_enabled"),
+                           gear_enabled=SiteSetting.get_bool("shop_gear_enabled"), editing=None)
+
+
+@admin.route("/shop/buy-toggle", methods=["POST"])
+@admin_required
+def toggle_buy():
+    on = not SiteSetting.get_bool("shop_buy_enabled")
+    SiteSetting.set("shop_buy_enabled", "1" if on else "0")
+    db.session.commit()
+    flash("“Buy a photo” is now ON: visitors can send licence requests." if on
+          else "“Buy a photo” is now OFF: the Shop shows only My gear.", "success")
+    return redirect(url_for("admin.shop_admin"))
+
+
+@admin.route("/shop/gear-toggle", methods=["POST"])
+@admin_required
+def toggle_gear_section():
+    on = not SiteSetting.get_bool("shop_gear_enabled")
+    SiteSetting.set("shop_gear_enabled", "1" if on else "0")
+    db.session.commit()
+    flash("“My gear” is now ON: your gear and Amazon links show on the Shop." if on
+          else "“My gear” is now OFF: it is hidden from the Shop.", "success")
+    return redirect(url_for("admin.shop_admin"))
+
+
+@admin.route("/gear/add", methods=["POST"])
+@admin_required
+def add_gear():
+    gear = Gear(sort_order=(db.session.query(func.coalesce(func.max(Gear.sort_order), 0)).scalar() or 0) + 1)
+    error = _gear_from_form(gear)
+    if error:
+        flash(error, "error")
+        return redirect(url_for("admin.shop_admin"))
+    db.session.add(gear)
+    db.session.commit()
+    flash(f"“{gear.name}” added{' — it is live on the Shop' if gear.is_visible else ' (hidden for now)'}.", "success")
+    return redirect(url_for("admin.shop_admin"))
+
+
+@admin.route("/gear/<int:gear_id>/edit", methods=["GET", "POST"])
+@admin_required
+def edit_gear(gear_id):
+    gear = db.get_or_404(Gear, gear_id)
+    if request.method == "POST":
+        error = _gear_from_form(gear)
+        if error:
+            flash(error, "error")
+        else:
+            db.session.commit()
+            flash(f"“{gear.name}” saved.", "success")
+            return redirect(url_for("admin.shop_admin"))
+    all_gear = Gear.query.order_by(Gear.sort_order, Gear.id).all()
+    return render_template("admin/shop.html", gear=all_gear, cameras=_camera_names(),
+                           buy_enabled=SiteSetting.get_bool("shop_buy_enabled"),
+                           gear_enabled=SiteSetting.get_bool("shop_gear_enabled"), editing=gear)
+
+
+@admin.route("/gear/<int:gear_id>/visible", methods=["POST"])
+@admin_required
+def toggle_gear(gear_id):
+    gear = db.get_or_404(Gear, gear_id)
+    gear.is_visible = not gear.is_visible
+    db.session.commit()
+    return redirect(url_for("admin.shop_admin") + f"#gear-{gear.id}")
+
+
+@admin.route("/gear/<int:gear_id>/move/<direction>", methods=["POST"])
+@admin_required
+def move_gear(gear_id, direction):
+    """Move an item one place up or down on the Shop."""
+    items = Gear.query.order_by(Gear.sort_order, Gear.id).all()
+    i = next((k for k, g in enumerate(items) if g.id == gear_id), None)
+    j = (i - 1 if direction == "up" else i + 1) if i is not None else None
+    if j is not None and 0 <= j < len(items):
+        items[i], items[j] = items[j], items[i]
+        for n, g in enumerate(items):
+            g.sort_order = n + 1
+        db.session.commit()
+    return redirect(url_for("admin.shop_admin") + f"#gear-{gear_id}")
+
+
+@admin.route("/gear/<int:gear_id>/delete", methods=["POST"])
+@admin_required
+def delete_gear(gear_id):
+    gear = db.get_or_404(Gear, gear_id)
+    image_tools.delete_gear_image(gear.image_filename, current_app.config["UPLOAD_DIR"])
+    db.session.delete(gear)
+    db.session.commit()
+    flash(f"“{gear.name}” removed from the Shop.", "success")
+    return redirect(url_for("admin.shop_admin"))

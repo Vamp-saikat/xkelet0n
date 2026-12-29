@@ -1,0 +1,154 @@
+{#
+  ADMIN — SHOP & GEAR  (URL: /admin/shop)   · only the admin can open this
+    • "Buy a photo" switch: ON = visitors can send licence requests from the Shop; OFF = that tab is hidden.
+    • "My gear" switch: ON = your gear shows on the Shop; OFF = hidden. Both OFF = no Shop icon for visitors.
+    • Add gear (or edit one): type, name, Amazon link, why you use it, your own photo or an icon,
+      and which of your photos were taken with it.
+    • The list: order (▲▼), show/hide, edit, delete, and how many "View on Amazon" clicks each got.
+  Routes: routes_admin.py → shop_admin, toggle_buy, toggle_gear_section, add_gear, edit_gear, toggle_gear, move_gear, delete_gear
+  ✏️ Gear types, icons and allowed Amazon addresses: site_settings.py (GEAR_KINDS, GEAR_ICONS, AMAZON_HOSTS)
+#}
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import csrf %}
+{% block title %}Shop & gear | {{ site.SITE_NAME }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Shop &amp; <span>gear</span></h1>
+    <a class="back-link" href="{{ url_for('admin.dashboard') }}">&larr; Back to hub</a>
+    <a class="back-link ms-3" href="{{ url_for('shop.shop_page') }}">View the Shop &rarr;</a>
+</div>
+
+<div class="page-body">
+    {# ---------- the on/off switch ---------- #}
+    <div class="shop-switch{{ ' is-on' if buy_enabled }}">
+        <span class="material-icons" aria-hidden="true">{{ 'storefront' if buy_enabled else 'store' }}</span>
+        <div>
+            <p class="shop-switch-title">“Buy a photo” section is <b>{{ 'ON' if buy_enabled else 'OFF' }}</b></p>
+            <p class="shop-switch-note">{{ 'Visitors can send licence requests from the Shop. They arrive at Inbox › Orders.' if buy_enabled
+                else 'The Shop shows only My gear. Turn it on when you are ready to take requests.' }}</p>
+        </div>
+        <form method="post" action="{{ url_for('admin.toggle_buy') }}">{{ csrf() }}
+            <button type="submit" class="switch{{ ' on' if buy_enabled }}" role="switch" aria-checked="{{ 'true' if buy_enabled else 'false' }}"
+                    aria-label="Buy a photo section"><span></span></button>
+        </form>
+    </div>
+    <div class="shop-switch{{ ' is-on' if gear_enabled }}">
+        <span class="material-icons" aria-hidden="true">photo_camera</span>
+        <div>
+            <p class="shop-switch-title">“My gear” section is <b>{{ 'ON' if gear_enabled else 'OFF' }}</b></p>
+            <p class="shop-switch-note">{{ 'Your gear and Amazon links show on the Shop.' if gear_enabled
+                else 'Your gear is hidden from the Shop. You can still add and edit it here.' }}
+                {% if not buy_enabled and not gear_enabled %}<b>Both sections are off, so the Shop icon is hidden from visitors.</b>{% endif %}</p>
+        </div>
+        <form method="post" action="{{ url_for('admin.toggle_gear_section') }}">{{ csrf() }}
+            <button type="submit" class="switch{{ ' on' if gear_enabled }}" role="switch" aria-checked="{{ 'true' if gear_enabled else 'false' }}"
+                    aria-label="My gear section"><span></span></button>
+        </form>
+    </div>
+
+    <div class="gear-admin">
+        {# ---------- add / edit form ---------- #}
+        <form class="panel ga-form" method="post" enctype="multipart/form-data"
+              action="{{ url_for('admin.edit_gear', gear_id=editing.id) if editing else url_for('admin.add_gear') }}">
+            {{ csrf() }}
+            <h3>{{ 'Edit “' ~ editing.name ~ '”' if editing else 'Add gear' }}</h3>
+            <label class="field-label">Type</label>
+            <div class="ga-chips">
+                {% for k in site.GEAR_KINDS %}
+                <label class="ga-chip"><input type="radio" name="kind" value="{{ k }}" {{ 'checked' if (editing and editing.kind == k) or (not editing and loop.first) }}><span>{{ k }}</span></label>
+                {% endfor %}
+            </div>
+            <label class="field-label" for="gName">Name</label>
+            <input class="form-control mb-3" id="gName" name="name" maxlength="80" required placeholder="e.g. Sony α6700" value="{{ editing.name if editing }}">
+            <label class="field-label" for="gLink">Amazon link</label>
+            <input class="form-control" id="gLink" name="amazon_url" maxlength="500" required
+                   placeholder="Paste the link from Amazon's SiteStripe bar (amzn.to/… or amazon.in/…)" value="{{ editing.amazon_url if editing }}">
+            <p class="ga-hint" id="gLinkHint">Use the link Amazon gives you in SiteStripe, so it carries your Associates tag.</p>
+            <label class="field-label" for="gWhy">Why I use it <small>(one or two lines, shown on the card)</small></label>
+            <textarea class="form-control mb-3" id="gWhy" name="why" rows="2" maxlength="300">{{ editing.why if editing }}</textarea>
+            <label class="field-label" for="gMatch">Show my photos taken with this camera <small>(optional)</small></label>
+            <select class="form-select mb-3" id="gMatch" name="camera_match">
+                <option value="">— none —</option>
+                {% for cam in cameras %}<option value="{{ cam }}" {{ 'selected' if editing and editing.camera_match == cam }}>{{ cam }}</option>{% endfor %}
+            </select>
+            <label class="field-label">Picture</label>
+            <div class="ga-pic">
+                <label class="ga-drop">
+                    {% if editing and editing.image_filename %}
+                    <img src="{{ url_for('static', filename='uploads/gear/' ~ editing.image_filename) }}" alt="">
+                    {% else %}
+                    <span class="material-icons" aria-hidden="true">add_a_photo</span>
+                    {% endif %}
+                    <b>{{ 'Replace photo' if editing and editing.image_filename else 'Upload your own photo of it' }}</b>
+                    <small>JPG / PNG · not Amazon's pictures</small>
+                    <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp">
+                </label>
+                <div class="ga-icons"><small>or use an icon</small>
+                    <div class="ga-icon-grid">
+                        {% for ic in site.GEAR_ICONS %}
+                        <label class="ga-ico"><input type="radio" name="icon" value="{{ ic }}" {{ 'checked' if (editing and editing.icon == ic) or (not editing and loop.first) }}>
+                            <span class="material-icons">{{ ic }}</span></label>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            {% if editing and editing.image_filename %}
+            <label class="ga-check-line"><input type="checkbox" name="remove_image"> Remove the photo (use the icon instead)</label>
+            {% endif %}
+            <label class="ga-check-line"><input type="checkbox" name="is_visible" {{ 'checked' if not editing or editing.is_visible }}> Show on the Shop page</label>
+            <button type="submit" class="btn-dark-block">{{ 'Save changes' if editing else 'Add to Shop' }}</button>
+            {% if editing %}<a class="back-link d-inline-block mt-3" href="{{ url_for('admin.shop_admin') }}">Cancel</a>{% endif %}
+        </form>
+
+        {# ---------- the list ---------- #}
+        <div class="panel ga-list">
+            <div class="ga-list-head"><h3>On the Shop</h3><span>{{ gear|selectattr('is_visible')|list|length }} shown · {{ gear|length }} total</span></div>
+            {% if gear %}
+            <ol>
+            {% for g in gear %}
+                <li id="gear-{{ g.id }}" class="{{ 'is-hidden' if not g.is_visible }}{{ ' is-editing' if editing and editing.id == g.id }}">
+                    <div class="ga-move">
+                        <form method="post" action="{{ url_for('admin.move_gear', gear_id=g.id, direction='up') }}">{{ csrf() }}
+                            <button class="icon-btn" title="Move up" {{ 'disabled' if loop.first }}><span class="material-icons">expand_less</span></button></form>
+                        <form method="post" action="{{ url_for('admin.move_gear', gear_id=g.id, direction='down') }}">{{ csrf() }}
+                            <button class="icon-btn" title="Move down" {{ 'disabled' if loop.last }}><span class="material-icons">expand_more</span></button></form>
+                    </div>
+                    <span class="ga-li-ico">{% if g.image_filename %}<img src="{{ url_for('static', filename='uploads/gear/' ~ g.image_filename) }}" alt="">{% else %}<span class="material-icons">{{ g.icon }}</span>{% endif %}</span>
+                    <div class="ga-li-text"><b>{{ g.name }}</b><small>{{ g.kind }} · {{ g.clicks }} click{{ 's' if g.clicks != 1 }}</small></div>
+                    <form method="post" action="{{ url_for('admin.toggle_gear', gear_id=g.id) }}">{{ csrf() }}
+                        <button class="ga-live{{ ' off' if not g.is_visible }}" title="Click to {{ 'hide' if g.is_visible else 'show' }}">{{ 'Live' if g.is_visible else 'Hidden' }}</button></form>
+                    <a class="icon-btn" href="{{ url_for('admin.edit_gear', gear_id=g.id) }}" title="Edit"><span class="material-icons">edit</span></a>
+                    <form method="post" action="{{ url_for('admin.delete_gear', gear_id=g.id) }}" data-confirm="Remove “{{ g.name }}” from the Shop?">{{ csrf() }}
+                        <button class="icon-btn danger" title="Delete"><span class="material-icons">delete</span></button></form>
+                </li>
+            {% endfor %}
+            </ol>
+            {% else %}
+            <p class="text-muted">No gear yet. Add your camera first, using the form.</p>
+            {% endif %}
+            <p class="ga-foot"><span class="material-icons" aria-hidden="true">info</span>The Shop shows this line above your gear:
+                “{{ site.AFFILIATE_DISCLOSURE }}”</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// checks the Amazon link as you paste it (the server checks again when you save)
+(() => {
+    const input = document.getElementById('gLink'), hint = document.getElementById('gLinkHint');
+    const hosts = {{ site.AMAZON_HOSTS|tojson }};
+    const base = hint.textContent;
+    function check() {
+        let ok = false;
+        try { const u = new URL(input.value.trim()); ok = /^https?:$/.test(u.protocol) && hosts.includes(u.hostname.toLowerCase()); } catch (e) { ok = false; }
+        hint.className = 'ga-hint' + (input.value.trim() ? (ok ? ' ok' : ' bad') : '');
+        hint.textContent = !input.value.trim() ? base : ok ? '✓ Amazon India link' : 'This must be an Amazon India link (amazon.in, amzn.to or amzn.in).';
+    }
+    input.addEventListener('input', check); check();
+})();
+</script>
+{% endblock %}

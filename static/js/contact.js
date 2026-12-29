@@ -49,7 +49,7 @@
         nudge.querySelector('.feedback-nudge-close').addEventListener('click', hideNudge);
         // ✏️ show the bubble once, after 30 seconds on the site
         if (!nudgeSeen()) setTimeout(() => {
-            if (!panel.hidden || document.body.classList.contains('no-scroll')) return;   // busy (viewer / panel open)
+            if (!panel.hidden || document.body.classList.contains('no-scroll') || document.body.classList.contains('tour-on')) return;   // busy (viewer / panel / tour)
             nudge.hidden = false;
             requestAnimationFrame(() => nudge.classList.add('is-shown'));
             nudgeDone();

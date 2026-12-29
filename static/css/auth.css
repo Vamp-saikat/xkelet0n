@@ -50,7 +50,7 @@
 /* ---------- the card ---------- */
 .auth-stage {
     position: relative; z-index: 1; min-height: 100vh;
-    display: flex; align-items: center; justify-content: flex-end;
+    display: flex; flex-direction: column; justify-content: center; align-items: flex-end;
     padding: 90px 6vw 60px 0;                                /* ✏️ distance from the right edge */
 }
 .auth-card {
@@ -138,7 +138,7 @@
 
 /* ---------- phones & tablets ---------- */
 @media (max-width: 900px) {
-    .auth-stage { justify-content: center; padding: 90px 0 40px; }
+    .auth-stage { align-items: center; padding: 90px 0 40px; }
     .print-veil { background: radial-gradient(ellipse 85% 60% at 50% 52%, rgba(233,229,226,.9), rgba(233,229,226,0) 78%); }
 }
 @media (max-width: 768px) {
@@ -190,3 +190,26 @@
     .auth-page .fixed-brand { top: 10px; left: 12px; padding: 2px 12px 4px; border-radius: 12px; font-size: 1.5rem;
         background: rgba(255,255,255,.62); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 }
+
+/* Privacy · Terms · © under the card */
+.auth-legal { position: relative; z-index: 2; width: min(400px, 100%); margin: 16px 0 0; text-align: center; font: .76rem system-ui, sans-serif; color: rgba(45,42,40,.75); }
+.auth-legal a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.auth-legal span { display: block; margin-top: 4px; color: rgba(45,42,40,.6); }
+/* "Keep me logged in" + "Forgot password?" row, guest link, terms note, bot trap */
+.auth-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 2px 0 16px; }
+.auth-row .auth-check { margin: 0; font-size: 13px; }
+.auth-forgot { font: 13px system-ui, sans-serif; color: var(--ink-soft); text-underline-offset: 3px; }
+.auth-guest { display: inline-block; margin-top: 8px; font-weight: 600; }
+.auth-terms { margin: 4px 0 14px; font: 12px/1.5 system-ui, sans-serif; color: #7a6f68; }
+.auth-terms a { color: inherit; text-underline-offset: 2px; }
+.hp { position: absolute !important; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.auth-done { text-align: center; font: .92rem/1.55 system-ui, sans-serif; color: #4c4440; }
+.auth-done > .material-icons { font-size: 40px; color: var(--ink-soft); margin-bottom: 6px; }
+.auth-done p { margin: 0 0 12px; }
+.auth-done .auth-done-small { font-size: .8rem; color: #7a6f68; }
+.auth-done a.auth-submit { text-decoration: none; margin-top: 8px; }
+/* with login optional the menu shows on these pages too: keep the Feedback button off the form + legal line */
+body.auth-page .feedback-tab, body.auth-page .feedback-nudge { display: none !important; }
+@media (max-width: 900px) { body.auth-page .auth-stage { padding-bottom: calc(84px + env(safe-area-inset-bottom)); } }
+/* Privacy · Terms line under the card: light pill so it reads over the photo wall */
+.auth-legal { background: rgba(255, 255, 255, .82); padding: 6px 14px; border-radius: 999px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }

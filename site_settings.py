@@ -3,11 +3,11 @@ SITE SETTINGS — edit this file to change text, categories, states and links.
 No other code needs to change when you edit these lists.
 """
 
-SITE_NAME = "xkelet0n"
+SITE_NAME = "lens_n_liners"
 SITE_TAGLINE = "Photography"
 SITE_DESCRIPTION = (
     "Himalayan landscapes, night skies and wildlife from across India, "
-    "photographed by xkelet0n."
+    "photographed by lens_n_liners."
 )
 
 # Photo categories shown on the Categories page and in the upload form.
@@ -53,3 +53,37 @@ RECENT_PHOTOS_COUNT = 8
 # Image sizes (pixels on the longest side) created automatically on upload.
 WEB_IMAGE_SIZE = 2400     # used for full-screen viewing and the puzzle
 THUMB_IMAGE_SIZE = 900    # used for grids and sliders
+
+
+# ================= SHOP =================
+# ✏️ Shop › Buy a photo: the ways a photo can be licensed (key: (title, short explanation, icon))
+LICENSE_USES = {
+    "Personal": ("Personal", "wallpaper, print it for your own wall, gifts", "home"),
+    "Social": ("Social media / blog", "posts and articles, with credit to lens_n_liners", "share"),
+    "Commercial": ("Commercial", "ads, products, websites, print runs", "business_center"),
+}
+# ✏️ The file they receive (key: (title, short explanation))
+LICENSE_FILES = {
+    "Web": ("Web size", "2048 px · screens & posts"),
+    "Full": ("Full resolution", "original file · big prints"),
+}
+OFFER_MAX = 1000000            # ✏️ highest amount (₹) someone can type in
+LICENSE_REQUESTS_PER_HOUR = 5  # ✏️ anti-spam limit per person
+
+# ✏️ Shop › My gear: the types you can pick when adding gear, and the icons offered
+GEAR_KINDS = ["Camera", "Lens", "Tripod / support", "Accessory"]
+GEAR_ICONS = ["photo_camera", "camera_alt", "panorama_wide_angle", "center_focus_strong",
+              "filter_center_focus", "flashlight_on", "backpack", "sd_card"]
+# Amazon links must point to one of these (Amazon India + its short links)
+AMAZON_HOSTS = ["amazon.in", "www.amazon.in", "amzn.to", "amzn.in", "www.amzn.to"]
+AFFILIATE_DISCLOSURE = "As an Amazon Associate I earn from qualifying purchases. Buying through these links costs you nothing extra."
+
+
+# ================= COPYRIGHT & LEGAL PAGES =================
+# ✏️ Shown in the footer of every page, in the photo viewer and inside every photo file.
+COPYRIGHT_HOLDER = "lens_n_liners"
+COPYRIGHT_TEXT = "© 2027 lens_n_liners · All rights reserved"
+# ✏️ Used on the Terms and Privacy pages (templates/public/terms.html, privacy.html)
+LEGAL_EFFECTIVE_DATE = "1 January 2027"
+LEGAL_JURISDICTION = "Mumbai, Maharashtra"     # courts named in the Terms
+SITE_URL = "https://lensnliners.in"            # your domain, used in the Terms and in share links

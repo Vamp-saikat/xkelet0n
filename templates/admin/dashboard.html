@@ -21,35 +21,47 @@
         <span><b>{{ stats.trips }}</b> trips</span>
         <a href="{{ url_for('admin.users') }}"><b>{{ stats.viewers }}</b> viewer accounts &rarr;</a>
         <a href="{{ url_for('admin.inbox') }}"><b>{{ unread_messages }}</b> new message{{ 's' if unread_messages != 1 }} &rarr;</a>
+        <a href="{{ url_for('admin.inbox', tab='orders') }}"><b>{{ new_orders }}</b> new order{{ 's' if new_orders != 1 }} &rarr;</a>
+        <a href="{{ url_for('admin.analytics_page') }}">Analytics &rarr;</a>
+        <a href="{{ url_for('admin.shop_admin') }}">Shop &amp; gear &rarr;</a>
     </div>
 </div>
 
 <div class="page-body">
     {# ✏️ The two visitor counters (worked out in routes_admin.py → dashboard). Admin logins aren't counted. #}
     <div class="counter-row">
+        {% set v = stats.visitors %}
         <div class="counter-card">
             <span class="material-icons" aria-hidden="true">person</span>
             <div>
                 <p class="counter-label">Unique visitors</p>
-                <p class="counter-value" data-count="{{ stats.unique_visitors }}">{{ stats.unique_visitors }}</p>
-                <p class="counter-note">people who have logged in · each counted once</p>
+                <p class="counter-value" data-count="{{ v.unique }}">{{ v.unique }}</p>
+                <p class="counter-note">{{ v.members }} member{{ '' if v.members == 1 else 's' }} · {{ v.guests }} guest{{ '' if v.guests == 1 else 's' }} · {{ v.today_visitors }} today</p>
             </div>
         </div>
         <div class="counter-card">
             <span class="material-icons" aria-hidden="true">visibility</span>
             <div>
                 <p class="counter-label">Total visits</p>
-                <p class="counter-value" data-count="{{ stats.total_visits }}">{{ stats.total_visits }}</p>
-                <p class="counter-note">every login · 2 visits by one person = 2</p>
+                <p class="counter-value" data-count="{{ v.visits }}">{{ v.visits }}</p>
+                <p class="counter-note">one person coming back later = 2 · {{ v.today_visits }} today</p>
             </div>
         </div>
+        <a class="counter-card counter-card-link" href="{{ url_for('admin.analytics_page') }}">
+            <span class="material-icons" aria-hidden="true">insights</span>
+            <div>
+                <p class="counter-label">Avg time per visitor</p>
+                <p class="counter-text">{{ nice_duration(v.avg_seconds) }}</p>
+                <p class="counter-note">{{ nice_duration(v.total_seconds) }} in total · open charts &rarr;</p>
+            </div>
+        </a>
         {# Messages from the Feedback / Contact form → Admin → Inbox #}
-        <a class="counter-card counter-card-link{{ ' has-new' if unread_messages }}" href="{{ url_for('admin.inbox') }}">
+        <a class="counter-card counter-card-link{{ ' has-new' if inbox_new }}" href="{{ url_for('admin.inbox', tab='orders') if new_orders and not unread_messages else url_for('admin.inbox') }}">
             <span class="material-icons" aria-hidden="true">inbox</span>
             <div>
-                <p class="counter-label">Feedback &amp; messages</p>
-                <p class="counter-value" data-count="{{ unread_messages }}">{{ unread_messages }}</p>
-                <p class="counter-note">{{ 'new · tap to read' if unread_messages else 'nothing new · open Inbox' }} &rarr;</p>
+                <p class="counter-label">Messages &amp; orders</p>
+                <p class="counter-value" data-count="{{ inbox_new }}">{{ inbox_new }}</p>
+                <p class="counter-note">{% if inbox_new %}{{ unread_messages }} message{{ 's' if unread_messages != 1 }} · {{ new_orders }} order{{ 's' if new_orders != 1 }} · tap to read{% else %}nothing new · open Inbox{% endif %} &rarr;</p>
             </div>
         </a>
         <div class="counter-card counter-card-soft">

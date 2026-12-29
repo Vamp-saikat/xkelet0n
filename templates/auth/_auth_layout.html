@@ -58,6 +58,10 @@
 
         <p class="auth-alt">{% block auth_footer %}{% endblock %}</p>
     </div>
+    <p class="auth-legal">
+        <a href="{{ url_for('public.privacy') }}">Privacy</a> · <a href="{{ url_for('public.terms') }}">Terms</a>
+        <span>{{ site.COPYRIGHT_TEXT }}</span>
+    </p>
 </div>
 {% endblock %}
 

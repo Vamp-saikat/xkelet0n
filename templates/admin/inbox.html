@@ -3,7 +3,9 @@
   Top: messages sent from the "Contact" panel (top right of every page), newest first.
        Bold = unread. "Reply by email" opens your mail app with their address filled in.
   Bottom: the 50 latest comments on your photos, with a delete button.
-  Routes: routes_admin.py → inbox, toggle_read, read_all, delete_message, delete_comment
+  ORDERS tab (?tab=orders): licence requests from Shop › Buy a photo, newest "New" ones first.
+       WhatsApp opens a chat with them; change the status as you go (New → Price agreed → Paid → File sent).
+  Routes: routes_admin.py → inbox, toggle_read, read_all, delete_message, delete_comment, order_status, delete_order
 #}
 {% extends 'base.html' %}
 {% from 'partials/_macros.html' import csrf, thumb_url %}
@@ -17,6 +19,54 @@
 </div>
 
 <div class="page-body">
+    <nav class="inbox-tabs" aria-label="Inbox sections">
+        <a href="{{ url_for('admin.inbox') }}" class="{{ 'active' if tab == 'messages' }}"><span class="material-icons" aria-hidden="true">mail</span>Messages
+            {% if unread %}<span class="tab-count">{{ unread }}</span>{% endif %}</a>
+        <a href="{{ url_for('admin.inbox', tab='orders') }}" class="{{ 'active' if tab == 'orders' }}"><span class="material-icons" aria-hidden="true">shopping_bag</span>Orders
+            {% if new_orders %}<span class="tab-count">{{ new_orders }} new</span>{% endif %}</a>
+    </nav>
+
+    {% if tab == 'orders' %}
+    {# ================= ORDERS ================= #}
+    <div class="orders">
+    {% for o in orders %}
+        <article class="o-card{{ ' is-new' if o.status == 'New' }}" id="order-{{ o.id }}">
+            {% if o.photo %}<img src="{{ thumb_url(o.photo) }}" alt="">{% else %}<span class="o-noimg"><span class="material-icons">image_not_supported</span></span>{% endif %}
+            <div class="o-main">
+                <div class="o-head"><b>{{ o.ref }}</b>
+                    <span class="o-status s-{{ o.status|lower|replace(' ', '-') }}">{{ o.status }}</span>
+                    <span class="o-when">{{ o.created_at|nice_date }} · {{ o.created_at.strftime('%H:%M') }} UTC</span></div>
+                <h3>{{ o.photo_title }}</h3>
+                <p class="o-spec">{{ site.LICENSE_USES[o.usage][0] if o.usage in site.LICENSE_USES else o.usage }} licence ·
+                    {{ (site.LICENSE_FILES[o.resolution][0] if o.resolution in site.LICENSE_FILES else o.resolution)|lower }}</p>
+                <p class="o-use">“{{ o.use_description }}”</p>
+                <p class="o-who">{{ o.name }} · {{ o.email }} · {{ o.phone }}</p>
+                {% if o.note %}<p class="o-note">{{ o.note }}</p>{% endif %}
+            </div>
+            <div class="o-side">
+                {% if o.offer %}<span class="o-offer">₹{{ '{:,}'.format(o.offer) }}</span><span class="o-offer-note">their offer</span>
+                {% else %}<span class="o-offer">—</span><span class="o-offer-note">asked you to suggest a price</span>{% endif %}
+                <div class="o-actions">
+                    <a class="o-wa" href="{{ o.whatsapp_url }}" target="_blank" rel="noopener"><span class="material-icons" aria-hidden="true">chat</span>WhatsApp</a>
+                    <a class="icon-btn" href="mailto:{{ o.email }}?subject={{ ('Your request ' ~ o.ref ~ ' on ' ~ site.SITE_NAME)|urlencode }}" title="Email"><span class="material-icons">mail</span></a>
+                </div>
+                <div class="o-actions">
+                    <form method="post" action="{{ url_for('admin.order_status', order_id=o.id) }}">{{ csrf() }}
+                        <select name="status" aria-label="Status of {{ o.ref }}">
+                            {% for st in statuses %}<option {{ 'selected' if st == o.status }}>{{ st }}</option>{% endfor %}
+                        </select>
+                        <button class="icon-btn save">Save</button>
+                    </form>
+                    <form method="post" action="{{ url_for('admin.delete_order', order_id=o.id) }}" data-confirm="Delete request {{ o.ref }}?">{{ csrf() }}
+                        <button class="icon-btn danger" title="Delete"><span class="material-icons">delete</span></button></form>
+                </div>
+            </div>
+        </article>
+    {% else %}
+        <p class="text-muted">No requests yet. They arrive here when someone uses <b>Buy</b> on the Shop page{% if not shop_buy_enabled %} (it is switched off right now: <a href="{{ url_for('admin.shop_admin') }}">turn it on</a>){% endif %}.</p>
+    {% endfor %}
+    </div>
+    {% else %}
     <div class="inbox-head">
         <h6 class="admin-table-title">Messages · {{ unread }} unread</h6>
         {% if unread %}
@@ -74,5 +124,6 @@
         </tbody>
     </table>
     </div>
+    {% endif %}
 </div>
 {% endblock %}

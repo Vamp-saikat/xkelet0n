@@ -9,12 +9,13 @@
 {% block title %}Create account | {{ site.SITE_NAME }}{% endblock %}
 
 {% block auth_title %}Join the <span>gallery</span>{% endblock %}
-{% block auth_subtitle %}A free account lets you browse every photo, map and trip.{% endblock %}
+{% block auth_subtitle %}{{ 'A free account lets you browse every photo, map and trip.' if require_login else 'Free. Like and comment on photos, and get your puzzle scores on the leaderboard.' }}{% endblock %}
 
 {% block auth_form %}
 {{ google_button('Sign up with Google') }}
 <form method="post" class="auth-form" novalidate data-register>
     {{ csrf() }}
+    <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
     {{ auth_field('username', 'Username', value=form.username, autocomplete='username',
                   extra='autofocus pattern="[A-Za-z0-9_.]{3,30}" data-hint="3–30 letters, numbers, _ or ."') }}
     {{ auth_field('email', 'Email', type='email', value=form.email, autocomplete='email') }}
@@ -22,6 +23,8 @@
     {{ auth_field('confirm', 'Repeat password', type='password', autocomplete='new-password', extra='minlength="8"') }}
     <p class="caps-warning" hidden>Caps Lock is on</p>
 
+    <p class="auth-terms">By creating an account you agree to the <a href="{{ url_for('public.terms') }}">Terms</a>
+        and <a href="{{ url_for('public.privacy') }}">Privacy Policy</a>.</p>
     <button type="submit" class="auth-submit">
         <span class="auth-submit-label">Create account</span>
         <span class="material-icons">arrow_forward</span>

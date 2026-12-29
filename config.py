@@ -3,6 +3,7 @@ Technical settings. Values can be overridden with environment variables
 (see .env.example). You normally don't need to edit this file.
 """
 import os
+from datetime import timedelta
 import secrets
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
@@ -51,8 +52,9 @@ class Config:
     MAX_CONTENT_LENGTH = 40 * 1024 * 1024          # 40 MB per upload
     ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 
-    # Visitors must log in before they can see any page
-    REQUIRE_LOGIN = _env_bool("REQUIRE_LOGIN", True)
+    # ✏️ 0 (default) = anyone can browse; an account is only needed to like, comment and save puzzle scores.
+    #    1 = visitors must log in before they can see any page.
+    REQUIRE_LOGIN = _env_bool("REQUIRE_LOGIN", False)
     # Visitors may create their own viewer account
     ALLOW_REGISTRATION = _env_bool("ALLOW_REGISTRATION", True)
 
@@ -73,3 +75,9 @@ class Config:
     SESSION_COOKIE_SECURE = _env_bool("SECURE_COOKIES", False)
     REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
     REMEMBER_COOKIE_HTTPONLY = True
+    REMEMBER_COOKIE_SAMESITE = "Lax"
+
+    # Optional instant alerts on Telegram (alerts.py). Leave empty = off.
+    TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
+    REMEMBER_COOKIE_DURATION = timedelta(days=30)   # ✏️ "Keep me logged in" lasts this long (not for the admin)

@@ -1,0 +1,30 @@
+{#
+  CHOOSE A NEW PASSWORD  (URL: /reset/<link>) — opened from the one-time link the admin sent.
+#}
+{% extends 'auth/_auth_layout.html' %}
+{% from 'partials/_macros.html' import csrf, auth_field %}
+{% block title %}New password | {{ site.SITE_NAME }}{% endblock %}
+{% block auth_title %}{% if invalid %}Link <span>expired</span>{% else %}Choose a new <span>password</span>{% endif %}{% endblock %}
+{% block auth_subtitle %}{% if invalid %}This link has already been used or is more than 24 hours old.{% else %}For the account <b>{{ username }}</b>.{% endif %}{% endblock %}
+
+{% block auth_form %}
+{% if invalid %}
+<div class="auth-done">
+    <span class="material-icons" aria-hidden="true">link_off</span>
+    <p>Ask for a new one and the site owner will send you a fresh link.</p>
+    <a class="auth-submit" href="{{ url_for('auth.forgot') }}"><span class="auth-submit-label">Ask again</span><span class="material-icons">arrow_forward</span></a>
+</div>
+{% else %}
+{% if error %}<p class="auth-msg auth-msg-error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="auth-form" novalidate>
+    {{ csrf() }}
+    {{ auth_field('password', 'New password (8+ characters)', type='password', autocomplete='new-password', extra='autofocus minlength="8"') }}
+    {{ auth_field('password2', 'Repeat new password', type='password', autocomplete='new-password', extra='minlength="8"') }}
+    <button type="submit" class="auth-submit">
+        <span class="auth-submit-label">Save new password</span>
+        <span class="material-icons">check</span>
+    </button>
+</form>
+{% endif %}
+{% endblock %}
+{% block auth_footer %}<a href="{{ url_for('auth.login') }}">&larr; Back to log in</a>{% endblock %}

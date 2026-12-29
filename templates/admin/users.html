@@ -2,6 +2,8 @@
   ADMIN — VISITOR ACCOUNTS  (URL: /admin/users)
   Lists everyone who signed up. Block = they can't log in until unblocked. Delete = account removed.
   The admin account can't be blocked or deleted from here.
+  "Reset link": creates a one-time link (24 h) to choose a new password — send it to the visitor.
+  Visitors who pressed "Forgot password?" show a "Reset requested" badge and are listed first.
 #}
 {% extends 'base.html' %}
 {% from 'partials/_macros.html' import csrf %}
@@ -17,7 +19,26 @@
     <p class="small text-muted mb-3">
         Passwords are stored only as secure one-way hashes, so nobody — including you — can read them.
         Viewers can browse every page but can't upload, edit or delete anything.
+        If someone forgets their password, press <b>Reset link</b> and send them the link it makes.
     </p>
+    {% if reset_link %}
+    <div class="reset-box" role="status">
+        <span class="material-icons" aria-hidden="true">key</span>
+        <div>
+            <p><b>Reset link for {{ reset_link.user }}</b> — works once, for 24 hours. Copy it and send it to them.
+               It's shown only now (it isn't stored), so if you lose it just create a new one.</p>
+            <div class="reset-row">
+                <input type="text" class="form-control" value="{{ reset_link.url }}" readonly id="resetUrl" onclick="this.select()">
+                <button type="button" class="btn-ink" data-share-url="{{ reset_link.url }}" data-share-title="Your password reset link">Copy / share</button>
+                <a class="btn-ink btn-ghost" href="mailto:{{ reset_link.email }}?subject={{ ('Your ' ~ site.SITE_NAME ~ ' password reset link')|urlencode }}&body={{ ('Hi ' ~ reset_link.user ~ ',
+
+Open this link to choose a new password (works once, for 24 hours):
+' ~ reset_link.url ~ '
+')|urlencode }}">Email it</a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
     <div class="table-responsive">
     <table class="table admin-table stack-table">
         <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Joined</th><th>Last login</th><th>Logins</th><th></th></tr></thead>
@@ -30,12 +51,16 @@
                 <span class="badge-role {{ 'admin' if u.is_admin }}">{{ u.role }}</span>
                 {% if u.google_sub %}<span class="badge-role google" title="Has signed in with Google">Google</span>{% endif %}
                 {% if u.is_blocked %}<span class="badge-role blocked">Blocked</span>{% endif %}
+                {% if u.reset_requested_at %}<span class="badge-role reset" title="Asked {{ u.reset_requested_at|nice_date }}">Reset requested</span>{% endif %}
             </td>
             <td class="text-nowrap">{{ u.created_at|nice_date }}</td>
             <td class="text-nowrap">{{ u.last_login_at|nice_date if u.last_login_at else '—' }}</td>
             <td>{{ u.login_count }}</td>
             <td class="text-end text-nowrap">
                 {% if not u.is_admin %}
+                <form method="post" action="{{ url_for('admin.make_reset_link', user_id=u.id) }}" class="d-inline">
+                    {{ csrf() }}<button class="icon-btn small-text{{ ' is-hot' if u.reset_requested_at }}" title="Create a one-time link to choose a new password">Reset link</button>
+                </form>
                 <form method="post" action="{{ url_for('admin.toggle_block', user_id=u.id) }}" class="d-inline">
                     {{ csrf() }}<button class="icon-btn small-text">{{ 'Unblock' if u.is_blocked else 'Block' }}</button>
                 </form>

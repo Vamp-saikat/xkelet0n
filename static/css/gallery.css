@@ -411,3 +411,11 @@ body.no-scroll { overflow: hidden; }
     .lb-act { height: 34px; }
     .lb-burst { font-size: 90px !important; }
 }
+/* "Buy" in the viewer (opens Shop › Buy a photo for this photo) */
+a.lb-act { text-decoration: none; }
+.lb-buy { background: rgba(245,194,77,.9); border-color: transparent; color: #2b2207; }
+.lb-buy .material-icons { color: #2b2207; }
+.lb-buy:hover { background: #f5c24d; color: #2b2207; }
+@media (max-width: 420px) { .lb-buy-label { display: none; } .lb-buy { padding: 0 10px; } }
+.lb-copy { margin: 6px 0 0; font: .68rem system-ui, sans-serif; letter-spacing: .4px; color: rgba(255,255,255,.55); }
+@media (max-height: 500px) { .lb-copy { display: none; } }

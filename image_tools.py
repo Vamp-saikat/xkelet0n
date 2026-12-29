@@ -5,11 +5,14 @@ Turns an uploaded photo into two web-friendly JPEGs:
 
 All metadata (including GPS location) is removed from the saved copies.
 The date and camera are read first so they can be stored in the database.
+Then a copyright notice (site_settings.COPYRIGHT_HOLDER / COPYRIGHT_TEXT) is written into each file,
+so it travels with the photo if someone saves it.
 """
 import os
 import uuid
 from datetime import datetime
 
+import piexif
 from PIL import Image, ImageOps
 
 import site_settings
@@ -42,6 +45,17 @@ def _save_resized(img, path, max_side, quality):
     copy = img.copy()
     copy.thumbnail((max_side, max_side), Image.LANCZOS)
     copy.save(path, "JPEG", quality=quality, optimize=True, progressive=True)
+    stamp_copyright(path)
+
+
+def stamp_copyright(path):
+    """Write the owner + copyright notice into a JPEG's metadata (without re-compressing the picture).
+    Only these two notes are written — no GPS, camera or date."""
+    holder = site_settings.COPYRIGHT_HOLDER
+    exif = {"0th": {piexif.ImageIFD.Artist: holder.encode(),
+                    piexif.ImageIFD.Copyright: site_settings.COPYRIGHT_TEXT.replace("©", "(c)").replace("·", "-").encode("ascii", "ignore")},
+            "Exif": {}, "GPS": {}, "1st": {}, "thumbnail": None}
+    piexif.insert(piexif.dump(exif), path)
 
 
 def process_upload(file_storage, upload_dir):
@@ -78,3 +92,26 @@ def delete_files(photo, upload_dir):
         path = os.path.join(upload_dir, sub, name)
         if name and os.path.isfile(path):
             os.remove(path)
+
+
+def process_gear_image(file_storage, upload_dir):
+    """Save your photo of a gear item as static/uploads/gear/<id>.jpg (max 700 px, no metadata)."""
+    try:
+        img = Image.open(file_storage.stream)
+        img.load()
+    except Exception:
+        raise ValueError("That file isn't an image we can read (use JPG, PNG or WEBP).")
+    img = ImageOps.exif_transpose(img)
+    if img.mode != "RGB":
+        img = img.convert("RGB")
+    name = uuid.uuid4().hex[:16] + ".jpg"
+    gear_dir = os.path.join(upload_dir, "gear")
+    os.makedirs(gear_dir, exist_ok=True)
+    _save_resized(img, os.path.join(gear_dir, name), 700, 85)
+    return name
+
+
+def delete_gear_image(name, upload_dir):
+    path = os.path.join(upload_dir, "gear", name or "")
+    if name and os.path.isfile(path):
+        os.remove(path)

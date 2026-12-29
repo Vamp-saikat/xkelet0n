@@ -204,3 +204,28 @@ document.querySelectorAll('table.stack-table').forEach(table => {
         });
     });
 });
+
+
+// ---------- 5. Share a link (phone: the share sheet · computer: copy to clipboard) ----------
+window.xkShare = (url, title, btn) => {
+    const note = text => {
+        let t = document.querySelector('.xk-toast');
+        if (!t) { t = document.createElement('div'); t.className = 'xk-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+        t.textContent = text;
+        t.classList.add('is-shown');
+        clearTimeout(t._h);
+        t._h = setTimeout(() => t.classList.remove('is-shown'), 2400);
+    };
+    const copy = () => {
+        const done = () => note('Link copied — paste it anywhere to share');
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done, () => window.prompt('Copy this link:', url));
+        else window.prompt('Copy this link:', url);
+    };
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+        navigator.share({ title: title || document.title, url }).catch(err => { if (err && err.name !== 'AbortError') copy(); });
+    } else copy();
+};
+document.addEventListener('click', e => {
+    const b = e.target.closest('[data-share-url]');
+    if (b) window.xkShare(b.dataset.shareUrl, b.dataset.shareTitle, b);
+});

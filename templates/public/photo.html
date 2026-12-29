@@ -1,0 +1,62 @@
+{#
+  ONE PHOTO  (URL: /photo/<id>) — the link people get from the Share button.
+  WhatsApp / Instagram / Telegram show the photo, its title and place as a preview card (the og: tags below).
+  Click the photo to open it full screen with likes and comments.
+  Styles: static/css/photo.css
+#}
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import thumb_url, full_url, photo_heading, photo_subline, viewer_data %}
+{% block title %}{{ photo_heading(photo) }} | {{ site.SITE_NAME }}{% endblock %}
+{% block og %}
+<meta property="og:type" content="article">
+<meta property="og:title" content="{{ photo_heading(photo) }}">
+<meta property="og:description" content="{{ [photo.place, photo.category, 'Photo by ' ~ site.COPYRIGHT_HOLDER]|select|join(' · ') }}">
+<meta property="og:image" content="{{ url_for('static', filename='uploads/photos/' ~ photo.filename, _external=True) }}">
+<meta property="og:url" content="{{ url_for('public.photo_page', photo_id=photo.id, _external=True) }}">
+<link rel="canonical" href="{{ url_for('public.photo_page', photo_id=photo.id, _external=True) }}">
+{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/photo.css') }}">{% endblock %}
+
+{% block content %}
+<div class="pp" data-gallery>
+    <button type="button" class="pp-frame" {{ viewer_data(photo) }} aria-label="Open full screen with likes and comments">
+        <img class="fade-img" src="{{ full_url(photo) }}" alt="{{ photo_heading(photo) }}" decoding="async">
+        <span class="pp-open glass"><span class="material-icons" aria-hidden="true">open_in_full</span>Full screen · like &amp; comment</span>
+    </button>
+
+    <aside class="pp-info glass">
+        <p class="eyebrow">Capture #{{ photo.id }}</p>
+        <h1>{{ photo_heading(photo) }}</h1>
+        {% if photo.place %}<p class="pp-place"><span class="material-icons" aria-hidden="true">place</span>{{ photo.place }}</p>{% endif %}
+        <ul class="pp-chips">
+            {% if photo.capture_date %}<li class="chip"><span class="material-icons" aria-hidden="true">event</span>{{ photo.capture_date|nice_date }}</li>{% endif %}
+            <li class="chip"><a href="{{ url_for('public.category_detail', name=photo.category) }}"><span class="material-icons" aria-hidden="true">sell</span>{{ photo.category }}</a></li>
+            {% if photo.camera %}<li class="chip"><span class="material-icons" aria-hidden="true">photo_camera</span>{{ photo.camera }}</li>{% endif %}
+            <li class="chip" data-social-for="{{ photo.id }}"><span class="material-icons" aria-hidden="true">favorite</span><b class="js-likes">{{ photo.like_count or 0 }}</b>
+                <span class="material-icons" aria-hidden="true">chat_bubble</span><b class="js-comments">{{ photo.comment_count or 0 }}</b></li>
+        </ul>
+        <div class="pp-actions">
+            <button type="button" class="pp-btn" data-share-url="{{ url_for('public.photo_page', photo_id=photo.id, _external=True) }}"
+                    data-share-title="{{ photo_heading(photo) }}"><span class="material-icons" aria-hidden="true">share</span>Share</button>
+            {% if shop_buy_enabled %}
+            <a class="pp-btn pp-btn-dark" href="{{ url_for('shop.shop_page', tab='buy', photo=photo.id) }}"><span class="material-icons" aria-hidden="true">shopping_bag</span>License this photo</a>
+            {% endif %}
+        </div>
+        <p class="pp-copy">{{ site.COPYRIGHT_TEXT }} · <a href="{{ url_for('public.terms') }}">Terms of use</a></p>
+    </aside>
+</div>
+
+{% if more %}
+<section class="pp-more">
+    <h2>More in <a href="{{ url_for('public.category_detail', name=photo.category) }}">{{ photo.category }}</a></h2>
+    <div class="pp-more-grid">
+        {% for p in more %}
+        <a class="pp-more-item" href="{{ url_for('public.photo_page', photo_id=p.id) }}">
+            <img class="fade-img" src="{{ thumb_url(p) }}" alt="{{ photo_heading(p) }}" loading="lazy" decoding="async">
+            <span>{{ photo_heading(p) }}</span>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+{% endblock %}

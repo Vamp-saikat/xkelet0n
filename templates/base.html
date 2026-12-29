@@ -1,6 +1,6 @@
 {#
   BASE LAYOUT — shared by every page.
-  Contains: browser-tab title, sidebar menu, the "xkelet0n" logo, pop-up messages,
+  Contains: browser-tab title, sidebar menu, the logo (☰ → lens_n_liners when the menu opens), pop-up messages,
   the full-screen photo viewer and the footer.
   Every other page starts with {% extends 'base.html' %} and fills in {% block content %}.
 #}
@@ -15,9 +15,13 @@
     <title>{% block title %}{{ site.SITE_NAME }} | {{ site.SITE_TAGLINE }}{% endblock %}</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="description" content="{{ site.SITE_DESCRIPTION }}">
+    {% block og %}
     <meta property="og:title" content="{{ site.SITE_NAME }} | {{ site.SITE_TAGLINE }}">
     <meta property="og:description" content="{{ site.SITE_DESCRIPTION }}">
     <meta property="og:image" content="{{ url_for('static', filename='images/hero.jpg', _external=True) }}">
+    {% endblock %}
+    <meta property="og:site_name" content="{{ site.SITE_NAME }}">
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90' font-family='Georgia'>x</text></svg>">
     {# Bootstrap (layout grid + form styles) and the icon font, stored locally in static/vendor/ #}
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
@@ -31,8 +35,10 @@
 <body class="{% block body_class %}{% endblock %}">
     {# The sidebar is hidden on the login/sign-up pages when login is required #}
     {% set show_nav = current_user.is_authenticated or not config.REQUIRE_LOGIN %}
+    {# the page menu (home, categories, locations…) is left off the login / sign-up pages #}
+    {% set show_menu = show_nav and request.endpoint not in ('auth.login', 'auth.register', 'auth.forgot', 'auth.reset_password') %}
 
-    {% if show_nav %}
+    {% if show_menu %}
     {# 'active' marks the page you're on in the menu #}
     {% set ep = request.endpoint or '' %}
     {% macro nav_link(endpoint, icon, label, extra='') -%}
@@ -49,6 +55,7 @@
             {{ nav_link('public.locations', 'place', 'Locations') }}
             {{ nav_link('public.trips', 'map', 'Trips') }}
             {{ nav_link('public.puzzle', 'extension', 'Puzzle') }}
+            {% if shop_visible %}{{ nav_link('shop.shop_page', 'storefront', 'Shop') }}{% endif %}
             {{ nav_link('public.about', 'person', 'About') }}
             {# Admin link: only visible to the admin #}
             {% if current_user.is_authenticated and current_user.is_admin %}
@@ -72,8 +79,8 @@
     {% endif %}
 
     {# Logo: shows "x", expands to "xkelet0n" when the sidebar is hovered. ✏️ Change the letters here. #}
-    <div class="fixed-brand {% if not show_nav %}no-nav{% endif %}">
-        <a href="{{ url_for('public.home') }}">x<span class="brand-suffix">kelet0n</span></a>
+    <div class="fixed-brand {% if not show_menu %}no-nav{% endif %}">
+        <a href="{{ url_for('public.home') }}" aria-label="{{ site.SITE_NAME }} home"><span class="brand-bars material-icons" aria-hidden="true">menu</span><span class="brand-suffix">{{ site.SITE_NAME }}</span></a>
     </div>
 
     {# ---------- TOP-RIGHT BAR (every page with the menu) ----------
@@ -89,7 +96,11 @@
         {# admin only: your Inbox (feedback + comments). The red number = unread messages. #}
         {% if current_user.is_authenticated and current_user.is_admin %}
         <a class="topbar-icon topbar-inbox" href="{{ url_for('admin.inbox') }}" title="Inbox"
-           aria-label="Inbox{{ ', %d new messages' % unread_messages if unread_messages }}"><span class="material-icons">inbox</span>{% if unread_messages %}<span class="topbar-badge">{{ unread_messages }}</span>{% endif %}</a>
+           aria-label="Inbox{{ ', %d new' % inbox_new if inbox_new }}"><span class="material-icons">inbox</span>{% if inbox_new %}<span class="topbar-badge">{{ inbox_new }}</span>{% endif %}</a>
+        {% endif %}
+        {% if not current_user.is_authenticated %}
+        <a class="topbar-login" href="{{ url_for('auth.login', next=request.full_path if request.method == 'GET' and request.endpoint not in ('auth.login', 'auth.register') else None) }}"
+           title="Log in to like, comment and save puzzle scores"><span class="material-icons" aria-hidden="true">person</span><span class="topbar-login-label">Log in</span></a>
         {% endif %}
         <button type="button" class="topbar-contact" id="contactOpen" aria-haspopup="dialog" aria-controls="contactPanel">
             <span class="material-icons" aria-hidden="true">mail_outline</span><span class="topbar-contact-label">Contact</span>
@@ -102,9 +113,9 @@
        bubble invites first-time visitors once (static/js/contact.js). Look: main.css (Feedback button). #}
     {% if current_user.is_authenticated and current_user.is_admin %}
     {# for you (admin) the same tab says "Inbox" and opens the messages visitors sent #}
-    <a class="feedback-tab feedback-tab-admin" href="{{ url_for('admin.inbox') }}" title="Your Inbox: feedback and comments">
+    <a class="feedback-tab feedback-tab-admin" href="{{ url_for('admin.inbox', tab='orders') if new_orders and not unread_messages else url_for('admin.inbox') }}" title="Your Inbox: messages, orders and comments">
         <span class="material-icons" aria-hidden="true">inbox</span><span class="feedback-tab-label">Inbox</span>
-        {% if unread_messages %}<span class="feedback-tab-badge">{{ unread_messages }}</span>{% endif %}
+        {% if inbox_new %}<span class="feedback-tab-badge">{{ inbox_new }}</span>{% endif %}
     </a>
     {% else %}
     <button type="button" class="feedback-tab" data-feedback-open aria-haspopup="dialog" aria-controls="contactPanel">
@@ -157,6 +168,7 @@
                 <input class="contact-input" name="name" placeholder="Your name" maxlength="60" autocomplete="name">
                 <input class="contact-input" name="email" type="email" placeholder="Your email (so I can reply)" maxlength="120" autocomplete="email">
                 {% endif %}
+                <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
                 <textarea class="contact-input" name="message" rows="5" maxlength="{{ site.FEEDBACK_MAX_LENGTH }}"
                           placeholder="What would you like to say?" aria-label="Your message"></textarea>
                 <div class="contact-foot">
@@ -203,9 +215,17 @@
                         <span class="material-icons">favorite_border</span><span class="lb-like-count">0</span></button>
                     <button type="button" class="lb-act lb-talk" aria-expanded="false" aria-controls="lbComments" aria-label="Comments">
                         <span class="material-icons">chat_bubble_outline</span><span class="lb-talk-count">0</span></button>
+                    <button type="button" class="lb-act lb-share" data-share-base="{{ url_for('public.photo_page', photo_id=0)[:-1] }}"
+                            aria-label="Share this photo" title="Share this photo"><span class="material-icons">share</span></button>
+                    {# Shop › Buy a photo (only while it is switched on at Admin › Shop & gear) #}
+                    {% if shop_buy_enabled %}
+                    <a class="lb-act lb-buy" href="{{ url_for('shop.shop_page') }}" data-shop="{{ url_for('shop.shop_page') }}" title="License this photo">
+                        <span class="material-icons">shopping_bag</span><span class="lb-buy-label">Buy</span></a>
+                    {% endif %}
                 </div>
             </div>
             <ul class="lb-meta" id="lb-meta"></ul>
+            <p class="lb-copy">{{ site.COPYRIGHT_TEXT }}</p>
         </div>
         <span class="lb-burst material-icons" aria-hidden="true">favorite</span>
 
@@ -225,7 +245,7 @@
             </form>
             <p class="lbc-error" id="lbcError" role="alert" hidden></p>
             {% else %}
-            <p class="lbc-login"><a href="{{ url_for('auth.login') }}">Log in</a> to like and comment.</p>
+            <p class="lbc-login"><a href="{{ url_for('auth.login', next=request.full_path) }}">Log in</a> or <a href="{{ url_for('auth.register') }}">create a free account</a> to like and comment.</p>
             {% endif %}
         </aside>
     </div>
@@ -233,7 +253,7 @@
     {# Optional full-screen background a page can add behind everything (used by login/sign-up) #}
     {% block background %}{% endblock %}
 
-    <main class="main-content {% if not show_nav %}no-nav{% endif %}">
+    <main class="main-content {% if not show_menu %}no-nav{% endif %}">
         {# Pop-up messages like "Photo published." — they fade out after 5 seconds.
            Login/sign-up override this block and show messages inside the form instead. #}
         {% block flashes %}
@@ -249,8 +269,18 @@
         {% endblock %}
 
         {% block content %}{% endblock %}
-        {# ✏️ EDIT: footer text #}
-        {% block footer %}<footer>made with <span class="heart">❤</span> by {{ site.SITE_NAME }}</footer>{% endblock %}
+        {# ✏️ EDIT: footer text. The copyright line comes from site_settings.COPYRIGHT_TEXT #}
+        {% block footer %}
+        <footer class="site-footer">
+            <p>made with <span class="heart">❤</span> by {{ site.SITE_NAME }}</p>
+            <nav class="legal-links" aria-label="Legal">
+                <a href="{{ url_for('public.privacy') }}">Privacy</a><span aria-hidden="true">·</span>
+                <a href="{{ url_for('public.terms') }}">Terms</a><span aria-hidden="true">·</span>
+                <button type="button" class="tour-replay" data-tour-start>Take the tour</button>
+            </nav>
+            <p class="copyright">{{ site.COPYRIGHT_TEXT }}</p>
+        </footer>
+        {% endblock %}
     </main>
 
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
@@ -259,8 +289,17 @@
     {# likes + comments in the photo viewer, and the Contact panel #}
     <script src="{{ url_for('static', filename='js/social.js') }}"></script>
     {% if show_nav %}<script src="{{ url_for('static', filename='js/contact.js') }}"></script>{% endif %}
-    {# logs you out after idle_minutes of no activity (IDLE_TIMEOUT_MINUTES in config.py) #}
-    {% if current_user.is_authenticated and idle_minutes %}
+    {# visitor statistics: time on site (tracking.py) — not for the admin #}
+    {% if not (current_user.is_authenticated and current_user.is_admin) %}
+    <script src="{{ url_for('static', filename='js/track.js') }}" defer></script>
+    {% endif %}
+    {# first-visit tour: starts by itself once on the home page; "Take the tour" in the footer replays it #}
+    {% if show_nav %}
+    <script src="{{ url_for('static', filename='js/tour.js') }}"
+            data-auto="{{ '1' if request.endpoint == 'public.home' and not (current_user.is_authenticated and current_user.is_admin) else '0' }}"></script>
+    {% endif %}
+    {# logs the admin out after idle_minutes of no activity (IDLE_TIMEOUT_MINUTES in config.py) #}
+    {% if current_user.is_authenticated and current_user.is_admin and idle_minutes %}
     <div class="idle-warn" id="idleWarn" role="alertdialog" aria-live="assertive" hidden>
         <span class="material-icons" aria-hidden="true">hourglass_bottom</span>
         <p>Still there? You'll be logged out in <b id="idleCount">60</b>s.</p>

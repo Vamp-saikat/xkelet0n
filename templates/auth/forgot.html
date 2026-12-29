@@ -1,0 +1,31 @@
+{#
+  FORGOT PASSWORD  (URL: /forgot) — the visitor asks; you (admin) approve at Admin › Accounts
+  by creating a one-time link, and send it to them. See routes_auth.py → forgot.
+#}
+{% extends 'auth/_auth_layout.html' %}
+{% from 'partials/_macros.html' import csrf, auth_field %}
+{% block title %}Forgot password | {{ site.SITE_NAME }}{% endblock %}
+{% block auth_title %}Forgot your <span>password?</span>{% endblock %}
+{% block auth_subtitle %}{% if sent %}Request received.{% else %}Tell us your username or email. The site owner will send you a link to choose a new one.{% endif %}{% endblock %}
+
+{% block auth_form %}
+{% if sent %}
+<div class="auth-done">
+    <span class="material-icons" aria-hidden="true">mark_email_read</span>
+    <p>If that account exists, the site owner has been told. You'll get a personal link (by email or message,
+       usually within a day) to set a new password. The link works for 24 hours.</p>
+    <p class="auth-done-small">Signed up with Google? Just use “Continue with Google” on the login page instead.</p>
+</div>
+{% else %}
+<form method="post" class="auth-form" novalidate>
+    {{ csrf() }}
+    <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    {{ auth_field('who', 'Username or email', autocomplete='username', extra='autofocus maxlength="120"') }}
+    <button type="submit" class="auth-submit">
+        <span class="auth-submit-label">Ask for a reset link</span>
+        <span class="material-icons">arrow_forward</span>
+    </button>
+</form>
+{% endif %}
+{% endblock %}
+{% block auth_footer %}<a href="{{ url_for('auth.login') }}">&larr; Back to log in</a>{% endblock %}
