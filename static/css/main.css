@@ -77,15 +77,18 @@ footer .heart { color: #ff4d4d; }
     width: var(--sidebar-w); height: 100vh; position: fixed; left: 0; top: 0; z-index: 3000;
     background: rgba(255,255,255,.05); backdrop-filter: blur(30px) saturate(200%);
     -webkit-backdrop-filter: blur(30px) saturate(200%);
-    border-right: 1px solid rgba(0,0,0,.04); overflow: hidden;
+    border-right: 1px solid rgba(0,0,0,.04); overflow-x: hidden;
+    overflow-y: auto; scrollbar-width: none;    /* a very short window scrolls the menu instead of hiding Log out */
     display: flex; flex-direction: column; justify-content: space-between;
     transition: width .4s cubic-bezier(.4,0,.2,1);
 }
 .sidebar:hover { width: 260px; /* ✏️ open width */ background: rgba(255,255,255,.55); }
-.nav-items { margin-top: 140px; }
-.nav-bottom { margin-bottom: 20px; }
+.sidebar::-webkit-scrollbar { display: none; }
+/* spacing shrinks on shorter windows (laptops) so every icon + Log out fits on screen */
+.nav-items { margin-top: clamp(104px, 16vh, 140px); }
+.nav-bottom { margin-bottom: clamp(8px, 2vh, 20px); }
 .sidebar a, .nav-link-btn {
-    padding: 20px 22px; text-decoration: none; font-size: .9rem; letter-spacing: 2px;
+    padding: clamp(10px, 2vh, 20px) 22px; text-decoration: none; font-size: .9rem; letter-spacing: 2px;
     color: var(--ink); display: flex; align-items: center; transition: .2s;
     background: none; border: 0; width: 100%; font-family: inherit; text-align: left;
 }

@@ -75,6 +75,19 @@ def create_app(config_class=Config):
     app.register_blueprint(social)
     app.register_blueprint(shop)
     app.register_blueprint(tracking.tracking)
+
+    # ---- always serve the newest CSS / JS after an update ----
+    # Nginx tells browsers to keep files from /static/ for 30 days. Each link to a style, script or
+    # site image gets ?v=<time the file last changed>, so a changed file has a new address and
+    # browsers download it at once, while unchanged files still come from the browser's cache.
+    @app.url_defaults
+    def static_file_version(endpoint, values):
+        name = values.get("filename") if endpoint == "static" else None
+        if name and name.startswith(("css/", "js/", "vendor/", "images/")) and "v" not in values:
+            try:
+                values["v"] = int(os.stat(os.path.join(app.static_folder, name)).st_mtime)
+            except OSError:
+                pass
     init_google(app)
 
     with app.app_context():
