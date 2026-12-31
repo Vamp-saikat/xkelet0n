@@ -6,8 +6,8 @@ No other code needs to change when you edit these lists.
 SITE_NAME = "lens_n_liners"
 SITE_TAGLINE = "Photography"
 SITE_DESCRIPTION = (
-    "Himalayan landscapes, night skies and wildlife from across India, "
-    "photographed by lens_n_liners."
+    "From trips, treks and late nights across India: feathered neighbours, star-filled skies "
+    "and far-off ridges, some straight off the card, some with a little work."
 )
 
 # Photo categories shown on the Categories page and in the upload form.

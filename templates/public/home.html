@@ -22,14 +22,21 @@
 <section class="hero-container">
     <div class="hero-text">
         {# ✏️ EDIT: small label above the headline #}
-        <p class="eyebrow mb-2">Visuals</p>
-        {# ✏️ EDIT: main headline. <br> = new line, <span> = the italic taupe word #}
-        <h1>Capturing <br>your <span>Priceless</span> <br>Emotions.</h1>
+        <p class="eyebrow mb-2">From trips, treks and late nights</p>
+        {# ✏️ EDIT: the verse. Each line = v-lead (start of the line) + v-word (last word).
+           The first letter of each last word (v-cap) is taupe; read downwards they spell FRAME. #}
+        <h1 class="verse" aria-label="FRAME">
+            <span class="v-lead">I went for the view. Came back with the</span><span class="v-word"><span class="v-cap">F</span>eeling.</span>
+            <span class="v-lead">I came for the climb. Stayed for the</span><span class="v-word"><span class="v-cap">R</span>idge.</span>
+            <span class="v-lead">I came for the sunrise. Stayed for the</span><span class="v-word"><span class="v-cap">A</span>fterglow.</span>
+            <span class="v-lead">I came for the trip. Stayed for the</span><span class="v-word"><span class="v-cap">M</span>oment.</span>
+            <span class="v-lead">I came for the destination. Stayed for the</span><span class="v-word"><span class="v-cap">E</span>vening.</span>
+        </h1>
         {# ✏️ EDIT: intro sentence under the headline #}
-        <p>Grab the opportunity to capture memories that you will treasure for a lifetime. Why be ordinary when you can be extraordinary?</p>
+        <p>I&rsquo;m not a pro. I&rsquo;m the one who stops the car when a bird lands on a wire, and stays up past 2 am because the sky finally cleared. Some of these are straight off the card, some got a little work. All of them came from somewhere I wanted to be.</p>
     </div>
     <div class="hero-media">
-        <img src="{{ url_for('static', filename='images/hero.jpg') }}" class="hero-img" alt="Featured photograph">
+        <img src="{{ url_for('static', filename='images/hero.jpg') }}" class="hero-img" alt="The photographer behind lens_n_liners, holding a camera">
     </div>
 </section>
 

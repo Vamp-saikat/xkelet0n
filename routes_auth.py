@@ -95,7 +95,7 @@ def login():
         password = request.form.get("password", "")
         user = User.query.filter(
             (User.username == identifier) | (User.email == identifier.lower())
-        ).first()
+        ).first() or User.query.filter(db.func.lower(User.username) == identifier.lower()).first()   # "Mira" finds "mira"
 
         cfg = current_app.config
         if user and user.locked_until and user.locked_until > utcnow():
@@ -145,7 +145,7 @@ def register():
             errors.append("Password must be at least 8 characters.")
         if password != confirm:
             errors.append("The two passwords don't match.")
-        if User.query.filter_by(username=username).first():
+        if User.query.filter(db.func.lower(User.username) == username.lower()).first():   # Mira = mira
             errors.append("That username is taken.")
         if User.query.filter_by(email=email).first():
             errors.append("An account with that email already exists.")
@@ -182,7 +182,7 @@ def _username_from(email, name):
     if len(base) < 3:
         base = (base + "user")[:26]
     candidate, n = base, 1
-    while User.query.filter_by(username=candidate).first():
+    while User.query.filter(db.func.lower(User.username) == candidate.lower()).first():
         n += 1
         candidate = f"{base}{n}"
     return candidate

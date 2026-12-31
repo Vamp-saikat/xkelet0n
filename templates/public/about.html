@@ -25,39 +25,50 @@
 
 {% block content %}
 <div class="page-header">
-    <h1>The <span>Artist</span></h1>
+    <h1>Behind the <span>lens</span></h1>
     {# ✏️ EDIT: page title is the <h1> above; this is the small line under it #}
-    <p class="eyebrow">Behind the Lens &bull; {{ site.SITE_NAME }}</p>
+    <p class="eyebrow">Wanderer by choice &bull; {{ site.SITE_NAME }}</p>
 </div>
 
 <div class="page-body">
     <div class="about-photo">
-        <img src="{{ url_for('static', filename='images/hero.jpg') }}" alt="Photograph by {{ site.SITE_NAME }}">
+        <img src="{{ url_for('static', filename='images/hero.jpg') }}" alt="The photographer behind {{ site.SITE_NAME }}, holding a camera">
     </div>
 
     <div class="about-card">
         <div style="max-width: 700px; margin: 0 auto;">
             {# ✏️ EDIT: your welcome quote #}
             <p class="quote">
-                "Welcome to my visual journal. I am a photographer dedicated to capturing the raw,
-                uneven beauty of the world—I believe in minimal reality, capturing the moment alive."
+                &ldquo;I&rsquo;m not a professional photographer &mdash; just someone who never stopped looking up.
+                On weekdays I trust equations; on the road I trust the light. Neither always converges,
+                and I&rsquo;ve learned a little noise belongs in the picture.&rdquo;
             </p>
             <div class="divider"></div>
 
             <div class="row g-5">
-                <div class="col-md-6">
-                    {# ✏️ EDIT: "My Mission" heading + paragraph #}
-                    <h5>My Mission</h5>
+                <div class="col-md-4">
+                    {# ✏️ EDIT: what you photograph (kept free of the exact category names on purpose) #}
+                    <h5>What&rsquo;s in the frame</h5>
                     <p class="body">
-                        To document the unseen stories of nature and share the perspective of a traveler's
-                        soul. No post-processing, just the lens and the light.
+                        Feathered neighbours caught mid-thought, skies that keep their stars switched on,
+                        snowlines at sunrise and frames that bend the rules a little. Every trip is a field test,
+                        and the camera is my data logger.
                     </p>
                 </div>
-                <div class="col-md-6">
-                    {# ✏️ EDIT: your gear. The line under it lists cameras found in your photos automatically. #}
-                    <h5>Equipment</h5>
+                <div class="col-md-4">
+                    {# ✏️ EDIT: raw vs edited #}
+                    <h5>Raw &amp; refined</h5>
                     <p class="body">
-                        Using SONY Alpha 6700 and Sony 16-50 to achieve maximum clarity.
+                        Some shots ship straight off the sensor, honest as a first draft. Others get a little
+                        post-processing &mdash; calibration, not invention. The scene always stays the scene.
+                    </p>
+                </div>
+                <div class="col-md-4">
+                    {# ✏️ EDIT: your gear. The line under it lists cameras found in your photos automatically. #}
+                    <h5>The kit</h5>
+                    <p class="body">
+                        A Sony Alpha 6700 with the Sony 16-50 and the Sony FE 100-400, plus the most underrated spec of all: patience.
+                        It all started on a Canon EOS 700D with a 55-250.
                     </p>
                     {% if cameras %}
                     <p class="body" style="font-size:.75rem;">Cameras in this portfolio: {{ cameras|join(', ') }}</p>
@@ -67,7 +78,7 @@
 
             <div class="text-center">
                 {# ✏️ EDIT: button text / where it goes #}
-                <a class="about-cta" href="{{ url_for('public.categories') }}">Explore the Portfolio</a>
+                <a class="about-cta" href="{{ url_for('public.categories') }}">Step into the frames</a>
             </div>
         </div>
     </div>
