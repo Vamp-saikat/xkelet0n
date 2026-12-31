@@ -243,3 +243,6 @@
 }
 .pz-guest-note { display: block; margin-top: 6px; font-size: .86rem; font-weight: 500; line-height: 1.45; }
 .pz-guest-note a { color: inherit; font-weight: 700; text-underline-offset: 3px; }
+/* while the "Solved!" card is open, the puzzle section sits above the leaderboard below it
+   (the card lives inside .pz, which keeps its own layer — without this the leaderboard covered it) */
+.pz.is-won { z-index: 4500; }

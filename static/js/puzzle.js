@@ -103,7 +103,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('pz-moves').textContent = '0';
         $('pz-time').textContent = '00:00';
         $('pz-total').textContent = n * n;
-        $('pz-win').hidden = true; $('pz-win').classList.remove('is-shown');
+        $('pz-win').hidden = true; $('pz-win').classList.remove('is-shown'); $('pz-win').closest('.pz').classList.remove('is-won');
         board.className = 'pz-board is-locked';
         board.innerHTML = '';
         $('pz-intro').classList.remove('is-gone');
@@ -348,6 +348,7 @@ document.addEventListener('DOMContentLoaded', () => {
             confetti();
             const card = $('pz-win');
             card.hidden = false;
+            card.closest('.pz').classList.add('is-won');      // lifts the puzzle above the leaderboard while the card is open
             requestAnimationFrame(() => card.classList.add('is-shown'));
             $('pz-again').focus({ preventScroll: true });
         }, 1500);
@@ -390,7 +391,10 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.setAttribute('aria-expanded', open);
     });
 
-    function closeWin() { $('pz-win').classList.remove('is-shown'); setTimeout(() => { $('pz-win').hidden = true; }, 400); }
+    function closeWin() {
+        $('pz-win').classList.remove('is-shown');
+        setTimeout(() => { $('pz-win').hidden = true; $('pz-win').closest('.pz').classList.remove('is-won'); }, 400);
+    }
     $('pz-again').addEventListener('click', () => { closeWin(); board.classList.remove('is-solved'); start(); });
     function backToSetup() {
         clearInterval(timer); playing = false; closeWin();
