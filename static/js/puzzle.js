@@ -88,6 +88,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ================= 2. BOARD =================
     const board = $('pz-board');
+    // the "Solved!" card + its dimmed background + confetti live at the top level of the page (see openWin)
+    const winCard = $('pz-win'), winBack = document.createElement('div');
+    winBack.className = 'pz-win-backdrop'; winBack.hidden = true; winBack.setAttribute('aria-hidden', 'true');
+    document.body.append(winBack, winCard, $('pz-confetti'));
 
     function measure(ratio) {
         // as big as fits: max 680px wide, and leave room for the bar above
@@ -103,7 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('pz-moves').textContent = '0';
         $('pz-time').textContent = '00:00';
         $('pz-total').textContent = n * n;
-        $('pz-win').hidden = true; $('pz-win').classList.remove('is-shown'); $('pz-win').closest('.pz').classList.remove('is-won');
+        hideWinNow();
         board.className = 'pz-board is-locked';
         board.innerHTML = '';
         $('pz-intro').classList.remove('is-gone');
@@ -346,10 +350,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         setTimeout(() => {
             confetti();
-            const card = $('pz-win');
-            card.hidden = false;
-            card.closest('.pz').classList.add('is-won');      // lifts the puzzle above the leaderboard while the card is open
-            requestAnimationFrame(() => card.classList.add('is-shown'));
+            openWin();
             $('pz-again').focus({ preventScroll: true });
         }, 1500);
     }
@@ -391,9 +392,24 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.setAttribute('aria-expanded', open);
     });
 
+    // ---- the "Solved!" pop-up ----
+    // The card, its dimmed background and the confetti are moved to the top level of the page, so no box
+    // on the page (like the leaderboard) can ever be drawn over them — on iPhone Safari too. While the card
+    // is open the page behind it can't scroll.
+    function openWin() {
+        winBack.hidden = false; winCard.hidden = false;
+        document.body.classList.add('no-scroll');
+        requestAnimationFrame(() => { winBack.classList.add('is-shown'); winCard.classList.add('is-shown'); });
+    }
+    function hideWinNow() {
+        winCard.classList.remove('is-shown'); winBack.classList.remove('is-shown');
+        winCard.hidden = true; winBack.hidden = true;
+        document.body.classList.remove('no-scroll');
+    }
     function closeWin() {
-        $('pz-win').classList.remove('is-shown');
-        setTimeout(() => { $('pz-win').hidden = true; $('pz-win').closest('.pz').classList.remove('is-won'); }, 400);
+        winCard.classList.remove('is-shown'); winBack.classList.remove('is-shown');
+        document.body.classList.remove('no-scroll');
+        setTimeout(() => { if (!winCard.classList.contains('is-shown')) { winCard.hidden = true; winBack.hidden = true; } }, 400);
     }
     $('pz-again').addEventListener('click', () => { closeWin(); board.classList.remove('is-solved'); start(); });
     function backToSetup() {

@@ -243,6 +243,10 @@
 }
 .pz-guest-note { display: block; margin-top: 6px; font-size: .86rem; font-weight: 500; line-height: 1.45; }
 .pz-guest-note a { color: inherit; font-weight: 700; text-underline-offset: 3px; }
-/* while the "Solved!" card is open, the puzzle section sits above the leaderboard below it
-   (the card lives inside .pz, which keeps its own layer — without this the leaderboard covered it) */
-.pz.is-won { z-index: 4500; }
+/* "Solved!" pop-up: card (4500) above confetti (4400) above a dimmed, blurred background (4300).
+   puzzle.js moves all three to the top level of the page, so nothing can be drawn over the card. */
+.pz-win-backdrop { position: fixed; inset: 0; z-index: 4300; background: rgba(30, 24, 20, .38);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); opacity: 0; transition: opacity .35s ease; touch-action: none; }
+.pz-win-backdrop.is-shown { opacity: 1; }
+.pz-win { background: rgba(255, 255, 255, .9); overscroll-behavior: contain; }
+html:has(body.no-scroll) { overflow: hidden; }      /* the page behind the card doesn't scroll (iPhone too) */
